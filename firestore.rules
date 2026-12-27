@@ -1,0 +1,847 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(value) {
+      return value is string && value.size() == 10 && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalDateKey(data, key) {
+      return !(key in data) || data[key] == '' || isValidDateKey(data[key]);
+    }
+
+    function isValidOptionalTimestamp(data, key) {
+      return !(key in data) || (data[key] is timestamp && data[key] <= request.time);
+    }
+
+    function isValidOptionalInt(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    // --- Private Entity Validators ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        isValidOptionalString(data, 'photoUrl', 500) &&
+        data.academicLevel in ['SCHOOL', 'HIGH_SCHOOL', 'UNIVERSITY', 'SELF_DIRECTED'] &&
+        data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 15 && data.dailyGoalMinutes <= 600 &&
+        isValidOptionalInt(data, 'weeklyGoalMinutes', 60, 4200) &&
+        isValidOptionalInt(data, 'dailyScreenTimeGoalMinutes', 30, 720) &&
+        data.schoolStartHour is int && data.schoolStartHour >= 0 && data.schoolStartHour <= 23 &&
+        data.schoolEndHour is int && data.schoolEndHour >= 0 && data.schoolEndHour <= 23 &&
+        isValidOptionalInt(data, 'wakeUpMinutes', 0, 1439) &&
+        isValidOptionalInt(data, 'focusStartHour', 0, 23) &&
+        isValidOptionalInt(data, 'focusEndHour', 0, 23) &&
+        (!('focusDaysOfWeek' in data) || (data.focusDaysOfWeek is list && data.focusDaysOfWeek.size() <= 7)) &&
+        data.preferredStudyWindow in ['MORNING', 'AFTERNOON', 'EVENING', 'FLEXIBLE'] &&
+        data.themeMode in ['DARK', 'LIGHT'] &&
+        (!('themeId' in data) || data.themeId in ['NOCTURNAL_MINT', 'DAYLIGHT_PAPER', 'SLATE_HORIZON', 'WARM_TWILIGHT', 'FOREST_CANOPY']) &&
+        (!('timerStyle' in data) || data.timerStyle in ['ORBITAL', 'MINIMAL', 'ARC', 'DOT_MATRIX']) &&
+        (!('defaultFocusMode' in data) || data.defaultFocusMode in ['COUNTDOWN', 'STOPWATCH', 'POMODORO']) &&
+        isValidOptionalInt(data, 'pomodoroCycles', 1, 12) &&
+        isValidOptionalInt(data, 'shortBreakMinutes', 1, 30) &&
+        isValidOptionalInt(data, 'longBreakMinutes', 5, 60) &&
+        (!('ambientPreset' in data) || data.ambientPreset in ['SILENT', 'RAIN', 'BROWN_NOISE', 'PINK_NOISE', 'WHITE_NOISE', 'SOFT_PAD', 'CUSTOM']) &&
+        isValidOptionalBool(data, 'soundEnabled') &&
+        isValidOptionalBool(data, 'hapticsEnabled') &&
+        data.defaultDisciplineMode in ['MANUAL', 'NUDGE', 'STRICT'] &&
+        data.shareScreenTimeTotals is bool &&
+        isValidOptionalBool(data, 'socialOptIn') &&
+        data.focusNotificationsEnabled is bool &&
+        data.nudgeNotificationsEnabled is bool &&
+        data.xpTotal is int && data.xpTotal >= 0 && data.xpTotal <= 10000000 &&
+        data.level is int && data.level >= 1 && data.level <= 999 &&
+        data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 10000 &&
+        data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 10000 &&
+        data.streakFreezesAvailable is int && data.streakFreezesAvailable >= 0 && data.streakFreezesAvailable <= 7 &&
+        isValidOptionalDateKey(data, 'lastActiveDate') &&
+        data.onboardingComplete is bool &&
+        isValidOptionalBool(data, 'tutorialCompleted') &&
+        (!('onboardingGoals' in data) || (data.onboardingGoals is list && data.onboardingGoals.size() <= 10)) &&
+        (!('customActivities' in data) || (data.customActivities is list && data.customActivities.size() <= 20)) &&
+        isValidOptionalString(data, 'companionName', 40) &&
+        (!('blockedUserIds' in data) || (data.blockedUserIds is list && data.blockedUserIds.size() <= 200)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSubject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.colorKey in ['MINT', 'PERIWINKLE', 'AMBER', 'CORAL', 'SKY', 'ROSE'] &&
+        data.weeklyTargetMinutes is int && data.weeklyTargetMinutes >= 0 && data.weeklyTargetMinutes <= 2400 &&
+        isValidOptionalDateKey(data, 'examDate') &&
+        data.priority in ['LOW', 'MEDIUM', 'HIGH'] &&
+        data.archived is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudyTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        isValidOptionalString(data, 'notes', 1000) &&
+        isValidOptionalString(data, 'subjectId', 128) &&
+        isValidOptionalString(data, 'subjectName', 60) &&
+        data.taskType in ['TASK', 'ASSIGNMENT', 'EXAM'] &&
+        data.priority in ['LOW', 'MEDIUM', 'HIGH'] &&
+        data.difficulty in ['EASY', 'MEDIUM', 'HARD'] &&
+        data.estimatedMinutes is int && data.estimatedMinutes >= 5 && data.estimatedMinutes <= 600 &&
+        isValidOptionalDateKey(data, 'dueDate') &&
+        isValidOptionalDateKey(data, 'scheduledDate') &&
+        isValidOptionalInt(data, 'scheduledStartMinutes', 0, 1439) &&
+        isValidOptionalInt(data, 'scheduledDurationMinutes', 5, 480) &&
+        isValidOptionalInt(data, 'reminderMinutesBefore', 0, 1440) &&
+        data.recurrence in ['NONE', 'DAILY', 'WEEKLY'] &&
+        data.status in ['PENDING', 'COMPLETED', 'MISSED'] &&
+        isValidOptionalTimestamp(data, 'completedAt') &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudySchedule(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.scheduleType in ['STUDY_ROUTINE', 'BLOCK_SCHEDULE'] &&
+        isValidOptionalString(data, 'subjectName', 60) &&
+        isValidOptionalString(data, 'linkedBlocklistId', 128) &&
+        data.daysOfWeek is list && data.daysOfWeek.size() >= 1 && data.daysOfWeek.size() <= 7 &&
+        data.startMinutes is int && data.startMinutes >= 0 && data.startMinutes <= 1439 &&
+        data.durationMinutes is int && data.durationMinutes >= 10 && data.durationMinutes <= 720 &&
+        data.disciplineMode in ['MANUAL', 'NUDGE', 'STRICT'] &&
+        data.enabled is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFocusSession(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidOptionalString(data, 'subjectId', 128) &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 60 &&
+        isValidOptionalString(data, 'taskId', 128) &&
+        isValidOptionalString(data, 'taskTitle', 140) &&
+        data.plannedMinutes is int && data.plannedMinutes >= 1 && data.plannedMinutes <= 360 &&
+        data.actualMinutes is int && data.actualMinutes >= 0 && data.actualMinutes <= 360 &&
+        data.breakMinutes is int && data.breakMinutes >= 0 && data.breakMinutes <= 60 &&
+        data.disciplineMode in ['MANUAL', 'NUDGE', 'STRICT'] &&
+        (!('timerMode' in data) || data.timerMode in ['COUNTDOWN', 'STOPWATCH', 'POMODORO']) &&
+        isValidOptionalInt(data, 'cycleCount', 0, 24) &&
+        isValidOptionalString(data, 'ambientPreset', 40) &&
+        isValidOptionalString(data, 'roomId', 128) &&
+        isValidOptionalBool(data, 'strictCompleted') &&
+        data.distractionAttempts is int && data.distractionAttempts >= 0 && data.distractionAttempts <= 999 &&
+        isValidOptionalString(data, 'note', 600) &&
+        isValidOptionalString(data, 'stampCode', 24) &&
+        data.status in ['COMPLETED', 'CANCELLED'] &&
+        isValidDateKey(data.dateKey) &&
+        data.startedAt is timestamp && data.startedAt <= request.time &&
+        data.endedAt is timestamp && data.endedAt <= request.time;
+    }
+
+    function isValidActiveTimer(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.phase in ['IDLE', 'FOCUS', 'SHORT_BREAK', 'LONG_BREAK', 'PAUSED'] &&
+        data.timerMode in ['COUNTDOWN', 'STOPWATCH', 'POMODORO'] &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 60 &&
+        data.plannedSeconds is int && data.plannedSeconds >= 0 && data.plannedSeconds <= 21600 &&
+        isValidOptionalInt(data, 'pausedRemainingSeconds', 0, 21600) &&
+        isValidOptionalInt(data, 'endsAtEpochMs', 0, 4102444800000) &&
+        isValidOptionalString(data, 'roomId', 128) &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAppBlocklist(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.category in ['SOCIAL', 'VIDEO', 'GAMES', 'NEWS', 'CUSTOM'] &&
+        data.packageNames is list && data.packageNames.size() <= 80 &&
+        data.dailyLimitMinutes is int && data.dailyLimitMinutes >= 0 && data.dailyLimitMinutes <= 720 &&
+        data.cooldownSeconds is int && data.cooldownSeconds >= 0 && data.cooldownSeconds <= 300 &&
+        data.strictLockEnabled is bool &&
+        data.active is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBlockingEvent(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.blocklistName is string && data.blocklistName.size() >= 1 && data.blocklistName.size() <= 60 &&
+        data.targetLabel is string && data.targetLabel.size() >= 1 && data.targetLabel.size() <= 80 &&
+        data.eventType in ['BLOCKED', 'LIMIT_REACHED', 'EXCEPTION_GRANTED', 'SHORTS_INTERCEPTED'] &&
+        isValidOptionalInt(data, 'exceptionMinutes', 0, 60) &&
+        isValidDateKey(data.dateKey) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidWebsiteBlocklist(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.mode in ['BLOCKLIST', 'ALLOWLIST'] &&
+        data.category in ['SOCIAL', 'ENTERTAINMENT', 'ADULT', 'STUDY', 'CUSTOM'] &&
+        data.domains is list && data.domains.size() <= 150 &&
+        data.keywords is list && data.keywords.size() <= 50 &&
+        data.active is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidYouTubeAllowlist(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.entryType in ['CHANNEL', 'VIDEO', 'PLAYLIST'] &&
+        data.externalId is string && data.externalId.size() >= 1 && data.externalId.size() <= 80 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidOptionalString(data, 'channelTitle', 80) &&
+        isValidOptionalString(data, 'subjectName', 60) &&
+        data.enabled is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidScreenTimeDaily(data, userId, dateKey) {
+      return data.userId is string && data.userId == userId &&
+        data.dateKey is string && data.dateKey == dateKey && isValidDateKey(data.dateKey) &&
+        data.totalScreenMinutes is int && data.totalScreenMinutes >= 0 && data.totalScreenMinutes <= 1440 &&
+        data.studyAppsMinutes is int && data.studyAppsMinutes >= 0 && data.studyAppsMinutes <= 1440 &&
+        data.distractionMinutes is int && data.distractionMinutes >= 0 && data.distractionMinutes <= 1440 &&
+        isValidOptionalString(data, 'topDistractionCategory', 60) &&
+        isValidOptionalInt(data, 'distractionAttemptsCount', 0, 9999) &&
+        isValidOptionalBool(data, 'goalMet') &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidXpEvent(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.amount is int && data.amount >= 1 && data.amount <= 500 &&
+        data.source in ['FOCUS', 'TASK', 'CHALLENGE', 'STREAK', 'AI_STUDY', 'GROUP_GOAL'] &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 140 &&
+        isValidDateKey(data.dateKey) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAchievement(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 60 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.progressCurrent is int && data.progressCurrent >= 0 && data.progressCurrent <= 100000 &&
+        data.progressTarget is int && data.progressTarget >= 1 && data.progressTarget <= 100000 &&
+        data.unlocked is bool &&
+        isValidOptionalTimestamp(data, 'unlockedAt') &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidNotification(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.category in ['REMINDER', 'STREAK', 'ROOM_INVITE', 'AI_TIP', 'WELLBEING'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 300 &&
+        data.read is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAiConversation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.mode in ['TUTOR', 'PLANNER', 'NOTES', 'COACH'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidOptionalString(data, 'subjectName', 60) &&
+        data.preview is string && data.preview.size() <= 240 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAiMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.role in ['USER', 'MODEL'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 12000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidStudyArtifact(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.artifactType in ['SUMMARY', 'FLASHCARD_DECK', 'QUIZ', 'PLAN'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidOptionalString(data, 'subjectName', 60) &&
+        data.payloadText is string && data.payloadText.size() >= 1 && data.payloadText.size() <= 20000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Social Entity Validators ---
+    function isValidFocusRoom(data) {
+      return data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 80 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        isValidOptionalString(data, 'description', 240) &&
+        data.visibility in ['PUBLIC', 'PRIVATE'] &&
+        data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 12 &&
+        isValidOptionalString(data, 'examTag', 40) &&
+        data.maxMembers is int && data.maxMembers >= 2 && data.maxMembers <= 50 &&
+        data.memberCount is int && data.memberCount >= 0 && data.memberCount <= 50 &&
+        data.memberUids is list && data.memberUids.size() <= 50 &&
+        data.status in ['LOBBY', 'FOCUSING', 'BREAK', 'ENDED'] &&
+        data.targetMinutes is int && data.targetMinutes >= 5 && data.targetMinutes <= 240 &&
+        data.groupGoalMinutes is int && data.groupGoalMinutes >= 10 && data.groupGoalMinutes <= 10000 &&
+        data.totalFocusedMinutes is int && data.totalFocusedMinutes >= 0 && data.totalFocusedMinutes <= 1000000 &&
+        data.sessionEndsAtEpochMs is int && data.sessionEndsAtEpochMs >= 0 && data.sessionEndsAtEpochMs <= 4102444800000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoomParticipant(data, uid) {
+      return data.uid is string && data.uid == uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        isValidOptionalString(data, 'photoUrl', 500) &&
+        data.role in ['HOST', 'MEMBER'] &&
+        data.focusStatus in ['READY', 'FOCUSING', 'BREAK', 'DONE'] &&
+        data.minutesThisSession is int && data.minutesThisSession >= 0 && data.minutesThisSession <= 360 &&
+        data.joinedAt is timestamp && data.joinedAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data, uid) {
+      return data.uid is string && data.uid == uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        isValidOptionalString(data, 'photoUrl', 500) &&
+        data.focusMinutes is int && data.focusMinutes >= 0 && data.focusMinutes <= 500000 &&
+        data.sessionsCompleted is int && data.sessionsCompleted >= 0 && data.sessionsCompleted <= 50000 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        isValidOptionalString(data, 'examTag', 40) &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDuoCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidDuoPair(data) {
+      return isValidDuoCode(data.inviteCode) &&
+        data.status in ['WAITING', 'ACTIVE'] &&
+        data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 2 &&
+        data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 80 &&
+        isValidOptionalString(data, 'hostPhotoUrl', 500) &&
+        data.hostFocusStatus in ['READY', 'FOCUSING', 'BREAK', 'DONE'] &&
+        data.hostFocusEndsAtEpochMs is int && data.hostFocusEndsAtEpochMs >= 0 && data.hostFocusEndsAtEpochMs <= 4102444800000 &&
+        data.hostTodayMinutes is int && data.hostTodayMinutes >= 0 && data.hostTodayMinutes <= 1440 &&
+        isValidOptionalDateKey(data, 'hostLastDateKey') &&
+        isValidOptionalString(data, 'guestUid', 128) &&
+        isValidOptionalString(data, 'guestName', 80) &&
+        isValidOptionalString(data, 'guestPhotoUrl', 500) &&
+        (!('guestFocusStatus' in data) || data.guestFocusStatus in ['READY', 'FOCUSING', 'BREAK', 'DONE']) &&
+        isValidOptionalInt(data, 'guestFocusEndsAtEpochMs', 0, 4102444800000) &&
+        isValidOptionalInt(data, 'guestTodayMinutes', 0, 1440) &&
+        isValidOptionalDateKey(data, 'guestLastDateKey') &&
+        data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 5 && data.dailyGoalMinutes <= 180 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+        data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 10000 &&
+        isValidOptionalDateKey(data, 'lastBothMetDate') &&
+        isValidOptionalString(data, 'lastWaveByUid', 128) &&
+        isValidOptionalString(data, 'lastWaveByName', 80) &&
+        isValidOptionalInt(data, 'lastWaveAtEpochMs', 0, 4102444800000) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- User Profile & Private Subcollections ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'academicLevel', 'dailyGoalMinutes',
+          'schoolStartHour', 'schoolEndHour', 'preferredStudyWindow',
+          'themeMode', 'defaultDisciplineMode', 'shareScreenTimeTotals',
+          'focusNotificationsEnabled', 'nudgeNotificationsEnabled',
+          'xpTotal', 'level', 'currentStreak', 'longestStreak',
+          'streakFreezesAvailable', 'onboardingComplete', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'photoUrl', 'academicLevel', 'dailyGoalMinutes',
+          'weeklyGoalMinutes', 'dailyScreenTimeGoalMinutes', 'schoolStartHour', 'schoolEndHour',
+          'wakeUpMinutes', 'focusStartHour', 'focusEndHour', 'focusDaysOfWeek',
+          'preferredStudyWindow', 'themeMode', 'themeId', 'timerStyle',
+          'defaultFocusMode', 'pomodoroCycles', 'shortBreakMinutes', 'longBreakMinutes',
+          'ambientPreset', 'soundEnabled', 'hapticsEnabled', 'defaultDisciplineMode',
+          'shareScreenTimeTotals', 'socialOptIn', 'focusNotificationsEnabled',
+          'nudgeNotificationsEnabled', 'xpTotal', 'level', 'currentStreak',
+          'longestStreak', 'streakFreezesAvailable', 'lastActiveDate',
+          'onboardingComplete', 'tutorialCompleted', 'onboardingGoals', 'customActivities',
+          'companionName', 'blockedUserIds', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoUrl', 'academicLevel', 'dailyGoalMinutes',
+          'weeklyGoalMinutes', 'dailyScreenTimeGoalMinutes', 'schoolStartHour', 'schoolEndHour',
+          'wakeUpMinutes', 'focusStartHour', 'focusEndHour', 'focusDaysOfWeek',
+          'preferredStudyWindow', 'themeMode', 'themeId', 'timerStyle',
+          'defaultFocusMode', 'pomodoroCycles', 'shortBreakMinutes', 'longBreakMinutes',
+          'ambientPreset', 'soundEnabled', 'hapticsEnabled', 'defaultDisciplineMode',
+          'shareScreenTimeTotals', 'socialOptIn', 'focusNotificationsEnabled',
+          'nudgeNotificationsEnabled', 'xpTotal', 'level', 'currentStreak',
+          'longestStreak', 'streakFreezesAvailable', 'lastActiveDate',
+          'onboardingComplete', 'tutorialCompleted', 'onboardingGoals', 'customActivities',
+          'companionName', 'blockedUserIds', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /subjects/{subjectId} {
+        allow get: if isOwner(userId) && isValidId(subjectId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(subjectId) &&
+          incoming().keys().hasAll(['userId', 'name', 'colorKey', 'weeklyTargetMinutes', 'priority', 'archived', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'colorKey', 'weeklyTargetMinutes', 'examDate', 'priority', 'archived', 'createdAt', 'updatedAt']) &&
+          isValidSubject(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(subjectId) &&
+          isValidSubject(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'colorKey', 'weeklyTargetMinutes', 'examDate', 'priority', 'archived', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(subjectId);
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(taskId) &&
+          incoming().keys().hasAll(['userId', 'title', 'taskType', 'priority', 'difficulty', 'estimatedMinutes', 'recurrence', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'notes', 'subjectId', 'subjectName', 'taskType',
+            'priority', 'difficulty', 'estimatedMinutes', 'dueDate', 'scheduledDate',
+            'scheduledStartMinutes', 'scheduledDurationMinutes', 'reminderMinutesBefore',
+            'recurrence', 'status', 'completedAt', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidStudyTask(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(taskId) &&
+          isValidStudyTask(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'notes', 'subjectId', 'subjectName', 'taskType',
+            'priority', 'difficulty', 'estimatedMinutes', 'dueDate', 'scheduledDate',
+            'scheduledStartMinutes', 'scheduledDurationMinutes', 'reminderMinutesBefore',
+            'recurrence', 'status', 'completedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /schedules/{scheduleId} {
+        allow get: if isOwner(userId) && isValidId(scheduleId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(scheduleId) &&
+          incoming().keys().hasAll(['userId', 'title', 'scheduleType', 'daysOfWeek', 'startMinutes', 'durationMinutes', 'disciplineMode', 'enabled', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'scheduleType', 'subjectName', 'linkedBlocklistId', 'daysOfWeek', 'startMinutes', 'durationMinutes', 'disciplineMode', 'enabled', 'createdAt', 'updatedAt']) &&
+          isValidStudySchedule(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(scheduleId) &&
+          isValidStudySchedule(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'scheduleType', 'subjectName', 'linkedBlocklistId', 'daysOfWeek', 'startMinutes', 'durationMinutes', 'disciplineMode', 'enabled', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(scheduleId);
+      }
+
+      match /focusSessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(sessionId) &&
+          incoming().keys().hasAll(['userId', 'subjectName', 'plannedMinutes', 'actualMinutes', 'breakMinutes', 'disciplineMode', 'distractionAttempts', 'status', 'dateKey', 'startedAt', 'endedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'subjectId', 'subjectName', 'taskId', 'taskTitle',
+            'plannedMinutes', 'actualMinutes', 'breakMinutes', 'disciplineMode',
+            'timerMode', 'cycleCount', 'ambientPreset', 'roomId', 'strictCompleted',
+            'distractionAttempts', 'note', 'stampCode', 'status', 'dateKey', 'startedAt', 'endedAt'
+          ]) &&
+          isValidFocusSession(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(sessionId) &&
+          isValidFocusSession(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().startedAt == existing().startedAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['note', 'distractionAttempts', 'stampCode']);
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /activeTimer/{docId} {
+        allow get: if isOwner(userId) && docId == 'current';
+        allow create, update: if isOwner(userId) && docId == 'current' &&
+          incoming().keys().hasAll(['userId', 'phase', 'timerMode', 'subjectName', 'plannedSeconds', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'phase', 'timerMode', 'subjectName', 'plannedSeconds', 'pausedRemainingSeconds', 'endsAtEpochMs', 'roomId', 'updatedAt']) &&
+          isValidActiveTimer(incoming(), userId);
+        allow delete: if isOwner(userId) && docId == 'current';
+      }
+
+      match /appBlocklists/{listId} {
+        allow get: if isOwner(userId) && isValidId(listId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(listId) &&
+          incoming().keys().hasAll(['userId', 'name', 'category', 'packageNames', 'dailyLimitMinutes', 'cooldownSeconds', 'strictLockEnabled', 'active', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'category', 'packageNames', 'dailyLimitMinutes', 'cooldownSeconds', 'strictLockEnabled', 'active', 'createdAt', 'updatedAt']) &&
+          isValidAppBlocklist(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(listId) &&
+          isValidAppBlocklist(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'packageNames', 'dailyLimitMinutes', 'cooldownSeconds', 'strictLockEnabled', 'active', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(listId);
+      }
+
+      match /blockingEvents/{eventId} {
+        allow get: if isOwner(userId) && isValidId(eventId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(eventId) &&
+          incoming().keys().hasAll(['userId', 'blocklistName', 'targetLabel', 'eventType', 'dateKey', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'blocklistName', 'targetLabel', 'eventType', 'exceptionMinutes', 'dateKey', 'createdAt']) &&
+          isValidBlockingEvent(incoming(), userId);
+        allow delete: if isOwner(userId) && isValidId(eventId);
+      }
+
+      match /websiteBlocklists/{listId} {
+        allow get: if isOwner(userId) && isValidId(listId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(listId) &&
+          incoming().keys().hasAll(['userId', 'name', 'mode', 'category', 'domains', 'keywords', 'active', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'mode', 'category', 'domains', 'keywords', 'active', 'createdAt', 'updatedAt']) &&
+          isValidWebsiteBlocklist(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(listId) &&
+          isValidWebsiteBlocklist(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mode', 'category', 'domains', 'keywords', 'active', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(listId);
+      }
+
+      match /youtubeAllowlist/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(entryId) &&
+          incoming().keys().hasAll(['userId', 'entryType', 'externalId', 'title', 'enabled', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'entryType', 'externalId', 'title', 'channelTitle', 'subjectName', 'enabled', 'createdAt', 'updatedAt']) &&
+          isValidYouTubeAllowlist(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(entryId) &&
+          isValidYouTubeAllowlist(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'channelTitle', 'subjectName', 'enabled', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      match /screenTimeDaily/{dateKey} {
+        allow get: if isOwner(userId) && isValidDateKey(dateKey);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDateKey(dateKey) &&
+          incoming().keys().hasAll(['userId', 'dateKey', 'totalScreenMinutes', 'studyAppsMinutes', 'distractionMinutes', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'dateKey', 'totalScreenMinutes', 'studyAppsMinutes', 'distractionMinutes', 'topDistractionCategory', 'distractionAttemptsCount', 'goalMet', 'createdAt', 'updatedAt']) &&
+          isValidScreenTimeDaily(incoming(), userId, dateKey);
+        allow update: if isOwner(userId) && isValidDateKey(dateKey) &&
+          isValidScreenTimeDaily(incoming(), userId, dateKey) &&
+          incoming().userId == existing().userId &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalScreenMinutes', 'studyAppsMinutes', 'distractionMinutes', 'topDistractionCategory', 'distractionAttemptsCount', 'goalMet', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidDateKey(dateKey);
+      }
+
+      match /xpEvents/{eventId} {
+        allow get: if isOwner(userId) && isValidId(eventId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(eventId) &&
+          incoming().keys().hasAll(['userId', 'amount', 'source', 'description', 'dateKey', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'amount', 'source', 'description', 'dateKey', 'createdAt']) &&
+          isValidXpEvent(incoming(), userId);
+        allow delete: if isOwner(userId) && isValidId(eventId);
+      }
+
+      match /achievements/{achievementId} {
+        allow get: if isOwner(userId) && isValidId(achievementId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(achievementId) &&
+          incoming().keys().hasAll(['userId', 'code', 'title', 'progressCurrent', 'progressTarget', 'unlocked', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'code', 'title', 'progressCurrent', 'progressTarget', 'unlocked', 'unlockedAt', 'createdAt', 'updatedAt']) &&
+          isValidAchievement(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(achievementId) &&
+          isValidAchievement(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().code == existing().code &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['progressCurrent', 'unlocked', 'unlockedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(achievementId);
+      }
+
+      match /notifications/{notifId} {
+        allow get: if isOwner(userId) && isValidId(notifId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(notifId) &&
+          incoming().keys().hasAll(['userId', 'category', 'title', 'body', 'read', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'category', 'title', 'body', 'read', 'createdAt']) &&
+          isValidNotification(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(notifId) &&
+          isValidNotification(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+        allow delete: if isOwner(userId) && isValidId(notifId);
+      }
+
+      match /aiConversations/{convId} {
+        allow get: if isOwner(userId) && isValidId(convId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(convId) &&
+          incoming().keys().hasAll(['userId', 'mode', 'title', 'preview', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'mode', 'title', 'subjectName', 'preview', 'createdAt', 'updatedAt']) &&
+          isValidAiConversation(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(convId) &&
+          isValidAiConversation(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'preview', 'subjectName', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(convId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(convId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(convId);
+          allow create: if isOwner(userId) && isValidId(convId) && isValidId(messageId) &&
+            incoming().keys().hasAll(['userId', 'role', 'content', 'createdAt']) &&
+            incoming().keys().hasOnly(['userId', 'role', 'content', 'createdAt']) &&
+            isValidAiMessage(incoming(), userId);
+          allow delete: if isOwner(userId) && isValidId(convId) && isValidId(messageId);
+        }
+      }
+
+      match /studyArtifacts/{artifactId} {
+        allow get: if isOwner(userId) && isValidId(artifactId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(artifactId) &&
+          incoming().keys().hasAll(['userId', 'artifactType', 'title', 'payloadText', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'artifactType', 'title', 'subjectName', 'payloadText', 'createdAt', 'updatedAt']) &&
+          isValidStudyArtifact(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(artifactId) &&
+          isValidStudyArtifact(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subjectName', 'payloadText', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(artifactId);
+      }
+
+      // Subscription entitlements are strictly read-only from client (server-owned once billing launches)
+      match /entitlements/{docId} {
+        allow get: if isOwner(userId);
+        allow write: if false;
+      }
+    }
+
+    // --- Social: Multiplayer Focus Rooms ---
+    match /focusRooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) &&
+        (existing().visibility == 'PUBLIC' || request.auth.uid in existing().memberUids);
+
+      allow list: if isSignedIn() &&
+        (resource.data.visibility == 'PUBLIC' || request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() && isValidId(roomId) &&
+        incoming().hostUid == request.auth.uid &&
+        request.auth.uid in incoming().memberUids &&
+        incoming().memberCount == 1 &&
+        isValidFocusRoom(incoming());
+
+      allow update: if isSignedIn() && isValidId(roomId) &&
+        isValidFocusRoom(incoming()) &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Host can manage room metadata, phase & shared countdown epoch
+          (request.auth.uid == existing().hostUid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'status', 'targetMinutes',
+              'groupGoalMinutes', 'totalFocusedMinutes',
+              'sessionEndsAtEpochMs', 'memberUids', 'memberCount', 'updatedAt'
+            ]))
+          ||
+          // Member join / leave / contribute completed minutes (bounded monotonic)
+          (incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberCount', 'updatedAt']) &&
+            ((!(request.auth.uid in existing().memberUids) &&
+              request.auth.uid in incoming().memberUids &&
+              existing().visibility == 'PUBLIC' &&
+              incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+              incoming().memberCount == existing().memberCount + 1 &&
+              incoming().memberCount <= existing().maxMembers)
+            ||
+            (request.auth.uid in existing().memberUids &&
+              !(request.auth.uid in incoming().memberUids) &&
+              incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+              incoming().memberCount == existing().memberCount - 1)))
+          ||
+          (request.auth.uid in existing().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['totalFocusedMinutes', 'updatedAt']) &&
+            incoming().totalFocusedMinutes >= existing().totalFocusedMinutes &&
+            incoming().totalFocusedMinutes <= existing().totalFocusedMinutes + 240)
+        );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && request.auth.uid == existing().hostUid;
+
+      match /participants/{uid} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(uid);
+        allow list: if isSignedIn() && isValidId(roomId);
+        allow create, update: if isSignedIn() && isValidId(roomId) && request.auth.uid == uid &&
+          incoming().keys().hasAll(['uid', 'displayName', 'role', 'focusStatus', 'minutesThisSession', 'joinedAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['uid', 'displayName', 'photoUrl', 'role', 'focusStatus', 'minutesThisSession', 'joinedAt', 'updatedAt']) &&
+          isValidRoomParticipant(incoming(), uid);
+        allow delete: if isSignedIn() && isValidId(roomId) &&
+          (request.auth.uid == uid || request.auth.uid == get(/databases/$(database)/documents/focusRooms/$(roomId)).data.hostUid);
+      }
+
+      // Create-only moderation reports (no client reads)
+      match /reports/{reportId} {
+        allow create: if isSignedIn() && isValidId(roomId) && isValidId(reportId) &&
+          incoming().reporterUid == request.auth.uid &&
+          incoming().reportedUid is string && incoming().reportedUid.size() >= 1 && incoming().reportedUid.size() <= 128 &&
+          incoming().reason is string && incoming().reason.size() >= 1 && incoming().reason.size() <= 80 &&
+          isValidOptionalString(incoming(), 'details', 500) &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      }
+
+      // Lightweight silent waves inside a focus room (create by self, read by signed-in room viewers)
+      match /waves/{waveId} {
+        allow get, list: if isSignedIn() && isValidId(roomId);
+        allow create: if isSignedIn() && isValidId(roomId) && isValidId(waveId) &&
+          incoming().keys().hasAll(['fromUid', 'fromName', 'toUid', 'createdAtEpochMs', 'createdAt']) &&
+          incoming().keys().hasOnly(['fromUid', 'fromName', 'toUid', 'createdAtEpochMs', 'createdAt']) &&
+          incoming().fromUid == request.auth.uid &&
+          incoming().fromName is string && incoming().fromName.size() >= 1 && incoming().fromName.size() <= 80 &&
+          incoming().toUid is string && incoming().toUid.size() >= 1 && incoming().toUid.size() <= 128 &&
+          incoming().createdAtEpochMs is int && incoming().createdAtEpochMs >= 0 && incoming().createdAtEpochMs <= 4102444800000 &&
+          incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(waveId) &&
+          (request.auth.uid == existing().fromUid || request.auth.uid == existing().toUid);
+      }
+    }
+
+    // --- Social: Shared Duo Streaks (6-char invite code lookup, strict pair-only list/updates) ---
+    match /duoPairs/{inviteCode} {
+      // Exact 6-char code lookup allowed for signed-in users so friends can pair without broad enumeration.
+      allow get: if isSignedIn() && isValidDuoCode(inviteCode);
+
+      // Listing strictly scoped to pairs the user belongs to.
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() && isValidDuoCode(inviteCode) &&
+        incoming().inviteCode == inviteCode &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().status == 'WAITING' &&
+        incoming().memberUids.size() == 1 &&
+        request.auth.uid in incoming().memberUids &&
+        incoming().streakDays == 0 &&
+        incoming().longestStreak == 0 &&
+        incoming().hostTodayMinutes == 0 &&
+        incoming().keys().hasAll([
+          'inviteCode', 'status', 'memberUids', 'hostUid', 'hostName',
+          'hostFocusStatus', 'hostFocusEndsAtEpochMs', 'hostTodayMinutes',
+          'dailyGoalMinutes', 'streakDays', 'longestStreak', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'inviteCode', 'status', 'memberUids', 'hostUid', 'hostName', 'hostPhotoUrl',
+          'hostFocusStatus', 'hostFocusEndsAtEpochMs', 'hostTodayMinutes', 'hostLastDateKey',
+          'guestUid', 'guestName', 'guestPhotoUrl', 'guestFocusStatus', 'guestFocusEndsAtEpochMs',
+          'guestTodayMinutes', 'guestLastDateKey', 'dailyGoalMinutes', 'streakDays',
+          'longestStreak', 'lastBothMetDate', 'lastWaveByUid', 'lastWaveByName',
+          'lastWaveAtEpochMs', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidDuoPair(incoming());
+
+      allow update: if isSignedIn() && isValidDuoCode(inviteCode) &&
+        isValidDuoPair(incoming()) &&
+        incoming().inviteCode == existing().inviteCode &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          // Partner joins a waiting invite code
+          (existing().status == 'WAITING' &&
+            existing().memberUids.size() == 1 &&
+            !(request.auth.uid in existing().memberUids) &&
+            incoming().status == 'ACTIVE' &&
+            incoming().guestUid == request.auth.uid &&
+            incoming().guestName is string && incoming().guestName.size() >= 1 &&
+            incoming().memberUids.size() == 2 &&
+            existing().hostUid in incoming().memberUids &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'guestUid', 'guestName', 'guestPhotoUrl', 'guestFocusStatus',
+              'guestFocusEndsAtEpochMs', 'guestTodayMinutes', 'guestLastDateKey',
+              'memberUids', 'status', 'updatedAt'
+            ]))
+          ||
+          // Active member updates presence, daily minutes, streak rollover, or quiet wave
+          (request.auth.uid in existing().memberUids &&
+            incoming().streakDays <= existing().streakDays + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'hostFocusStatus', 'hostFocusEndsAtEpochMs', 'hostTodayMinutes', 'hostLastDateKey',
+              'guestFocusStatus', 'guestFocusEndsAtEpochMs', 'guestTodayMinutes', 'guestLastDateKey',
+              'streakDays', 'longestStreak', 'lastBothMetDate',
+              'lastWaveByUid', 'lastWaveByName', 'lastWaveAtEpochMs', 'updatedAt'
+            ]) &&
+            (!incoming().diff(existing()).affectedKeys().hasAny(['lastWaveByUid', 'lastWaveByName', 'lastWaveAtEpochMs']) ||
+              incoming().lastWaveByUid == request.auth.uid))
+        );
+
+      allow delete: if isSignedIn() && isValidDuoCode(inviteCode) &&
+        request.auth.uid in existing().memberUids;
+    }
+
+    // --- Social: Leaderboards (Bounded Owner Writes) ---
+    match /leaderboards/{periodKey}/entries/{uid} {
+      allow get, list: if isSignedIn() && isValidId(periodKey);
+      allow create: if isSignedIn() && isValidId(periodKey) && request.auth.uid == uid &&
+        incoming().keys().hasAll(['uid', 'displayName', 'focusMinutes', 'sessionsCompleted', 'streakDays', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'displayName', 'photoUrl', 'focusMinutes', 'sessionsCompleted', 'streakDays', 'examTag', 'updatedAt']) &&
+        isValidLeaderboardEntry(incoming(), uid) &&
+        incoming().focusMinutes <= 360 &&
+        incoming().sessionsCompleted <= 10;
+      allow update: if isSignedIn() && isValidId(periodKey) && request.auth.uid == uid &&
+        isValidLeaderboardEntry(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().focusMinutes >= existing().focusMinutes &&
+        incoming().focusMinutes <= existing().focusMinutes + 360 &&
+        incoming().sessionsCompleted >= existing().sessionsCompleted &&
+        incoming().sessionsCompleted <= existing().sessionsCompleted + 5;
+      allow delete: if isSignedIn() && isValidId(periodKey) && request.auth.uid == uid;
+    }
+  }
+}
