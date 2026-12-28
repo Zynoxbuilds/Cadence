@@ -71,6 +71,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -112,11 +113,14 @@ import com.example.data.PriorityLevel
 import com.example.data.RecurrenceType
 import com.example.data.ScheduleType
 import com.example.data.StudyWindow
+import com.example.data.TaskStatus
 import com.example.data.TaskType
 import com.example.data.UiState
 import com.example.domain.CalendarFocusEngine
 import com.example.domain.DisciplineRuleEngine
+import com.example.domain.NotificationPolicyEngine
 import com.example.domain.OnboardingInsightRecord
+import com.example.domain.RitualSoundCue
 import com.example.domain.WeeklyRecapEngine
 import com.example.domain.WillpowerDipEngine
 import com.example.domain.QuickEntryAction
@@ -125,16 +129,19 @@ import com.example.system.CalendarBlockScheduler
 import com.example.system.CadenceBudgetWidgetProvider
 import com.example.system.CadenceFocusTileService
 import com.example.system.CadenceFocusWidgetProvider
+import com.example.system.CadenceNotificationCenter
 import com.example.system.DisciplineAccessibilityService
 import com.example.system.FocusTimerService
 import com.example.system.StrictLockBridge
 import com.example.system.WillpowerNudgeScheduler
 import com.example.core.LaunchReadinessPolicy
+import com.example.ui.components.AlertCenterSheet
 import com.example.ui.components.AppShellShimmerSkeleton
 import com.example.ui.components.AtmosphericBackdrop
 import com.example.ui.components.CenteredLoading
 import com.example.ui.components.ErrorBanner
 import com.example.ui.components.PlantingSeedState
+import com.example.ui.screens.NotificationSettingsScreen
 import com.example.ui.components.QuietMilestoneSheet
 import com.example.ui.components.WeeklyRecapOverlay
 import com.example.ui.screens.AiAssistantScreen
@@ -150,8 +157,11 @@ import com.example.ui.screens.ProfileSettingsScreen
 import com.example.ui.screens.ProgressHubScreen
 import com.example.ui.screens.SessionStampsArchiveScreen
 import com.example.ui.screens.ShieldScreen
+import com.example.ui.components.DonationCenterSheet
+import com.example.ui.components.UpdateAvailableSheet
 import com.example.ui.screens.TrustCenterScreen
 import com.example.ui.theme.CadenceTheme
+import com.example.ui.theme.LocalRitualSoundPlayer
 import com.example.ui.theme.isReducedMotionEnabled
 import com.example.viewmodel.AiAssistantViewModel
 import com.example.viewmodel.CadenceParityViewModel
@@ -456,6 +466,7 @@ private fun AuthenticatedCadenceApp(
     val usagePeriod by mainVm.usagePeriod.collectAsStateWithLifecycle()
     val launchableApps by mainVm.launchableApps.collectAsStateWithLifecycle()
     val blockedPackages by mainVm.blockedPackages.collectAsStateWithLifecycle()
+    val blockAppsDuringFocus by mainVm.blockAppsDuringFocus.collectAsStateWithLifecycle()
     val accessibilityEnabled by mainVm.accessibilityEnabled.collectAsStateWithLifecycle()
     val distractionLimit by mainVm.distractionLimitMinutes.collectAsStateWithLifecycle()
     val selectedDate by mainVm.selectedPlannerDate.collectAsStateWithLifecycle()
@@ -463,7 +474,17 @@ private fun AuthenticatedCadenceApp(
     val snackbarMessage by mainVm.snackbarMessage.collectAsStateWithLifecycle()
     val stamps by mainVm.stamps.collectAsStateWithLifecycle()
     val customActivities by mainVm.customActivities.collectAsStateWithLifecycle()
+    val updateCheckState by mainVm.updateCheckState.collectAsStateWithLifecycle()
+    val pendingUpdateRelease by mainVm.pendingUpdateRelease.collectAsStateWithLifecycle()
     val lockState by StrictLockBridge.state.collectAsStateWithLifecycle()
+    val notificationPrefs by mainVm.notificationPrefs.collectAsStateWithLifecycle()
+    val alertHistory by mainVm.alertHistory.collectAsStateWithLifecycle()
+    val pendingNotifRoute by mainVm.pendingNotifRoute.collectAsStateWithLifecycle()
+    val unreadAlertCount = remember(alertHistory) { alertHistory.count { it.unread } }
+    var notifPermissionGranted by remember {
+        mutableStateOf(CadenceNotificationCenter.hasNotificationPermission(appContext))
+    }
+    var showDonationCenter by remember { mutableStateOf(false) }
 
     val themeId by parityVm.themeId.collectAsStateWithLifecycle()
     val ambientScene by parityVm.ambientScene.collectAsStateWithLifecycle()
@@ -475,6 +496,8 @@ private fun AuthenticatedCadenceApp(
     val ambientMix by parityVm.ambientMix.collectAsStateWithLifecycle()
     val ambientVolume by parityVm.ambientVolume.collectAsStateWithLifecycle()
     val completionChimeEnabled by parityVm.completionChimeEnabled.collectAsStateWithLifecycle()
+    val uiSoundsEnabled by parityVm.uiSoundsEnabled.collectAsStateWithLifecycle()
+    val uiSoundsVolume by parityVm.uiSoundsVolume.collectAsStateWithLifecycle()
     val customAudioUri by parityVm.customAudioUri.collectAsStateWithLifecycle()
     val audioPlaying by parityVm.audioPreviewPlaying.collectAsStateWithLifecycle()
     val calendarSyncState by parityVm.calendarSyncState.collectAsStateWithLifecycle()
@@ -518,6 +541,8 @@ private fun AuthenticatedCadenceApp(
 
     var currentTab by remember { mutableStateOf(CadenceTab.HOME) }
     var showProfileSettings by remember { mutableStateOf(false) }
+    var showNotificationSettings by remember { mutableStateOf(false) }
+    var showAlertCenter by remember { mutableStateOf(false) }
     var showTrustCenter by remember { mutableStateOf(false) }
     var showKoraAi by remember { mutableStateOf(false) }
     var showStampsArchive by remember { mutableStateOf(false) }
@@ -603,7 +628,34 @@ private fun AuthenticatedCadenceApp(
         }
     }
 
+    LaunchedEffect(pendingNotifRoute) {
+        when (pendingNotifRoute) {
+            "FOCUS" -> {
+                showAlertCenter = false
+                showNotificationSettings = false
+                showProfileSettings = false
+                currentTab = CadenceTab.FOCUS
+                mainVm.consumeNotifRoute()
+            }
+            "SHIELD" -> {
+                showAlertCenter = false
+                showNotificationSettings = false
+                showProfileSettings = false
+                currentTab = CadenceTab.SHIELD
+                mainVm.consumeNotifRoute()
+            }
+            "PLAN" -> {
+                showAlertCenter = false
+                showNotificationSettings = false
+                showProfileSettings = false
+                currentTab = CadenceTab.PLAN
+                mainVm.consumeNotifRoute()
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
+        CadenceNotificationCenter.ensureAllChannels(appContext)
         parityVm.refreshCalendarSync()
     }
 
@@ -632,6 +684,7 @@ private fun AuthenticatedCadenceApp(
         val loadedSessions = (sessionsState as? UiState.Success)?.data ?: return@LaunchedEffect
         val loadedProfile = (profileState as? UiState.Success)?.data ?: return@LaunchedEffect
         mainVm.seedHistoricalMilestonesIfNeeded(loadedSessions, loadedProfile.currentStreak.toInt())
+        mainVm.checkForUpdatesIfDue()
     }
     val willpowerInsight = remember(sessionsForDip, blockingEvents, onboardingInsight.hardestWindow, willpowerUseAutoWindow, willpowerCustomHour) {
         WillpowerDipEngine.detectDipWindow(
@@ -651,6 +704,27 @@ private fun AuthenticatedCadenceApp(
 
     LaunchedEffect(timerState.running, timerState.paused) {
         parityVm.ensureAudioForFocus(timerState.running && !timerState.paused)
+    }
+
+    // Play ritual focus cues cleanly on state transitions (handles UI, tile, and shortcut starts alike)
+    var previousTimerSnapshot by remember { mutableStateOf<Triple<Boolean, Boolean, String>?>(null) }
+    LaunchedEffect(timerState.running, timerState.paused, timerState.phase) {
+        val current = Triple(timerState.running, timerState.paused, timerState.phase)
+        val prev = previousTimerSnapshot
+        previousTimerSnapshot = current
+        if (prev == null || prev == current) return@LaunchedEffect
+        val (prevRun, prevPaused, prevPhase) = prev
+        val (run, paused, phase) = current
+        when {
+            !prevRun && run && !paused -> parityVm.playRitualCue(
+                if (phase == "FOCUS") RitualSoundCue.FOCUS_START else RitualSoundCue.BREAK_START
+            )
+            prevRun && prevPaused && run && !paused -> parityVm.playRitualCue(RitualSoundCue.FOCUS_RESUME)
+            prevRun && !prevPaused && run && paused -> parityVm.playRitualCue(RitualSoundCue.FOCUS_PAUSE)
+            prevRun && run && !paused && prevPhase != phase -> parityVm.playRitualCue(
+                if (phase == "FOCUS") RitualSoundCue.FOCUS_START else RitualSoundCue.BREAK_START
+            )
+        }
     }
 
     LaunchedEffect(
@@ -700,7 +774,9 @@ private fun AuthenticatedCadenceApp(
     // Sync daily quotas, scheduled BLOCK_SCHEDULE windows, Feed Guard targets, and anti-bypass flags into StrictLockBridge
     LaunchedEffect(
         appBlocklists, usageSnapshot, shortsGuardEnabled, enabledFeedGuards,
-        feedGuardDisclosureAccepted, strictBlockMultiWindow, blockedPackages, schedules, timerState.running
+        feedGuardDisclosureAccepted, strictBlockMultiWindow, blockedPackages, schedules,
+        blockAppsDuringFocus, timerState.running, timerState.paused, timerState.phase,
+        timerState.disciplineMode, timerState.timerMode, timerState.endEpochMs
     ) {
         val usageMap = usageSnapshot.entries.associate { it.packageName to it.minutesToday }
         val limitReached = appBlocklists
@@ -726,9 +802,22 @@ private fun AuthenticatedCadenceApp(
             }
         }.orEmpty()
 
+        val effectiveFocusPackages = DisciplineRuleEngine.resolveFocusBlockedPackages(blockedPackages, appBlocklists)
+        val focusLockLive = DisciplineRuleEngine.shouldBlockDuringFocus(
+            running = timerState.running,
+            paused = timerState.paused,
+            phase = timerState.phase,
+            autoBlockDuringFocus = blockAppsDuringFocus,
+            strictMode = timerState.disciplineMode == DisciplineMode.STRICT.name,
+            isStopwatch = timerState.timerMode == FocusTimerMode.STOPWATCH.name,
+            activeEndEpochMs = timerState.endEpochMs,
+            nowEpochMs = System.currentTimeMillis()
+        )
+        mainVm.syncFocusBlockedRules(effectiveFocusPackages - blockedPackages)
         StrictLockBridge.updateLock(
-            active = StrictLockBridge.state.value.active,
-            blockedPackages = blockedPackages,
+            active = focusLockLive,
+            blockedPackages = effectiveFocusPackages,
+            activeEndEpochMs = if (focusLockLive) timerState.endEpochMs else 0L,
             limitReachedPackages = limitReached,
             shortsGuardEnabled = shortsGuardEnabled || enabledFeedGuards.isNotEmpty(),
             scheduledBlockingActive = activeBlockSched != null,
@@ -736,14 +825,15 @@ private fun AuthenticatedCadenceApp(
             scheduledBlockTitle = activeBlockSched?.title.orEmpty(),
             enabledFeedGuards = enabledFeedGuards,
             feedGuardDisclosureAccepted = feedGuardDisclosureAccepted,
-            strictBlockMultiWindow = strictBlockMultiWindow
+            strictBlockMultiWindow = strictBlockMultiWindow,
+            strictFocusMode = focusLockLive && timerState.disciplineMode == DisciplineMode.STRICT.name
         )
     }
 
     val resolvedName = (profileState as? UiState.Success)?.data?.displayName?.ifBlank { displayName } ?: displayName
     LaunchedEffect(completionFeedback) {
         val fb = completionFeedback ?: return@LaunchedEffect
-        parityVm.playCompletionChime()
+        parityVm.playCompletionForMinutes(fb.minutesFocused)
         val prof = (profileState as? UiState.Success)?.data
         parityVm.recordSessionToSocial(
             displayName = resolvedName.ifBlank { "Student" },
@@ -758,17 +848,23 @@ private fun AuthenticatedCadenceApp(
 
     val notifLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { _ -> }
+    ) { granted ->
+        notifPermissionGranted = granted || CadenceNotificationCenter.hasNotificationPermission(appContext)
+    }
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        notifPermissionGranted = CadenceNotificationCenter.hasNotificationPermission(appContext)
         mainVm.refreshSystemPermissionsAndUsage()
     }
 
     var showUrgePausePreview by remember { mutableStateOf(false) }
 
     CadenceTheme(darkTheme = darkTheme, themeId = themeId) {
+        CompositionLocalProvider(
+            LocalRitualSoundPlayer provides { cue -> parityVm.playRitualCue(cue) }
+        ) {
         val realShieldActive = lockState.showShieldScreen && (
             lockState.active ||
                 lockState.limitReachedPackages.isNotEmpty() ||
@@ -805,6 +901,7 @@ private fun AuthenticatedCadenceApp(
                         StrictLockBridge.dismissShield()
                         parityVm.logBlockingEvent("Urge Pause", targetLabel, eventType)
                         mainVm.awardUrgeResistedReward(targetLabel)
+                        parityVm.playRitualCue(RitualSoundCue.URGE_RESISTED)
                         currentTab = CadenceTab.FOCUS
                     }
                 },
@@ -818,7 +915,7 @@ private fun AuthenticatedCadenceApp(
                     }
                 }
             )
-            return@CadenceTheme
+            return@CompositionLocalProvider
         }
 
         if (showTutorialReplay) {
@@ -826,7 +923,7 @@ private fun AuthenticatedCadenceApp(
                 onSkip = { showTutorialReplay = false },
                 onDone = { showTutorialReplay = false }
             )
-            return@CadenceTheme
+            return@CompositionLocalProvider
         }
 
         when (val pState = profileState) {
@@ -934,12 +1031,27 @@ private fun AuthenticatedCadenceApp(
                     val sessions = (sessionsState as? UiState.Success)?.data.orEmpty()
                     val achievements = (achievementsState as? UiState.Success)?.data.orEmpty()
 
+                    LaunchedEffect(tasks, schedules, appBlocklists, usageSnapshot, profile.currentStreak, sessions, notificationPrefs.masterEnabled, notificationPrefs.tasksSchedulesEnabled, notificationPrefs.streakWillpowerEnabled, notificationPrefs.shieldLimitsEnabled) {
+                        val todayKeyNow = DateUtils.todayKey()
+                        val todayMin = sessions
+                            .filter { it.status == com.example.data.SessionStatus.COMPLETED.name && it.dateKey == todayKeyNow }
+                            .sumOf { it.actualMinutes.toInt() }
+                        mainVm.syncNotificationTriggers(
+                            tasks = tasks,
+                            schedules = schedules,
+                            blocklists = appBlocklists,
+                            usageSnapshot = usageSnapshot,
+                            currentStreakDays = profile.currentStreak.toInt(),
+                            todayFocusedMinutes = todayMin
+                        )
+                    }
+
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val useNavRail = maxWidth >= 600.dp
                         val immersiveActive = isFocusImmersive &&
                             currentTab == CadenceTab.FOCUS &&
-                            !showProfileSettings && !showTrustCenter && !showKoraAi && !showStampsArchive && !showProgressHub
-                        val showChrome = !immersiveActive && !showProfileSettings && !showTrustCenter && !showKoraAi && !showStampsArchive && !showProgressHub
+                            !showProfileSettings && !showNotificationSettings && !showTrustCenter && !showKoraAi && !showStampsArchive && !showProgressHub
+                        val showChrome = !immersiveActive && !showProfileSettings && !showNotificationSettings && !showTrustCenter && !showKoraAi && !showStampsArchive && !showProgressHub
 
                         Scaffold(
                             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -986,6 +1098,7 @@ private fun AuthenticatedCadenceApp(
                                             showProgressHub -> "PROGRESS"
                                             showStampsArchive -> "STAMPS"
                                             showTrustCenter -> "TRUST_CENTER"
+                                            showNotificationSettings -> "NOTIFICATIONS"
                                             showProfileSettings -> "SETTINGS"
                                             showKoraAi -> "KORA"
                                             else -> currentTab.route
@@ -1047,7 +1160,10 @@ private fun AuthenticatedCadenceApp(
                                                     onDeletePhoto = { mainVm.deleteStampPhoto(it) },
                                                     onDeleteStamp = { mainVm.deleteStamp(it) },
                                                     onBack = { showStampsArchive = false },
-                                                    onUpdateStamp = { mainVm.saveSessionStamp(it) }
+                                                    onUpdateStamp = {
+                                                        parityVm.playRitualCue(RitualSoundCue.STAMP_SEAL)
+                                                        mainVm.saveSessionStamp(it)
+                                                    }
                                                 )
 
                                                 "TRUST_CENTER" -> TrustCenterScreen(
@@ -1062,7 +1178,10 @@ private fun AuthenticatedCadenceApp(
                                                             signOutUser(credentialManager, scope)
                                                         }
                                                     },
-                                                    onNotifyMessage = { mainVm.emitMessage(it) }
+                                                    onNotifyMessage = { mainVm.emitMessage(it) },
+                                                    onOpenDonationCenter = { showDonationCenter = true },
+                                                    updateCheckState = updateCheckState,
+                                                    onCheckForUpdates = { mainVm.checkForUpdatesManual() }
                                                 )
 
                                                 "SETTINGS" -> ProfileSettingsScreen(
@@ -1119,6 +1238,9 @@ private fun AuthenticatedCadenceApp(
                                                         val resolved = if (auto) willpowerInsight.startHour else willpowerCustomHour
                                                         mainVm.setWillpowerUseAutoWindow(auto, resolved)
                                                     },
+                                                    onOpenDonationCenter = { showDonationCenter = true },
+                                                    updateCheckState = updateCheckState,
+                                                    onCheckForUpdates = { mainVm.checkForUpdatesManual() },
                                                     onSelectWillpowerCustomHour = { hour ->
                                                         mainVm.setWillpowerCustomHour(hour)
                                                     },
@@ -1128,7 +1250,34 @@ private fun AuthenticatedCadenceApp(
                                                     onPreviewWillpowerNudge = {
                                                         mainVm.previewWillpowerNudge(willpowerInsight.windowLabel)
                                                     },
-                                                    onQuickAccessMessage = { msg -> mainVm.emitMessage(msg) }
+                                                    onQuickAccessMessage = { msg -> mainVm.emitMessage(msg) },
+                                                    uiSoundsEnabled = uiSoundsEnabled,
+                                                    uiSoundsVolume = uiSoundsVolume,
+                                                    onToggleUiSounds = { parityVm.setUiSoundsEnabled(it) },
+                                                    onUiSoundsVolumeChange = { parityVm.setUiSoundsVolume(it) },
+                                                    onPreviewUiSounds = { parityVm.previewRitualPack() },
+                                                    notificationSummary = NotificationPolicyEngine.summarySubtitle(notificationPrefs, notifPermissionGranted),
+                                                    onOpenNotifications = { showNotificationSettings = true }
+                                                )
+
+                                                "NOTIFICATIONS" -> NotificationSettingsScreen(
+                                                    prefs = notificationPrefs,
+                                                    osPermissionGranted = notifPermissionGranted,
+                                                    unreadCount = unreadAlertCount,
+                                                    onBack = { showNotificationSettings = false },
+                                                    onRequestPermission = {
+                                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                        } else {
+                                                            notifPermissionGranted = true
+                                                        }
+                                                    },
+                                                    onToggleMaster = { mainVm.setNotificationMasterEnabled(it) },
+                                                    onToggleCategory = { cat, on -> mainVm.setNotificationCategoryEnabled(cat, on) },
+                                                    onUpdateQuietHours = { on, start, end -> mainVm.setQuietHours(on, start, end) },
+                                                    onDailyCapChange = { mainVm.setNotificationDailyCap(it) },
+                                                    onSendTestAlert = { mainVm.sendTestNotification() },
+                                                    onOpenAlertCenter = { showAlertCenter = true }
                                                 )
 
                                                 "KORA" -> AiAssistantScreen(
@@ -1213,7 +1362,12 @@ private fun AuthenticatedCadenceApp(
                                                             }
                                                             currentTab = CadenceTab.FOCUS
                                                         },
-                                                        onToggleTask = { mainVm.toggleTaskDone(it) },
+                                                        onToggleTask = { task ->
+                                                            if (TaskStatus.safeParse(task.status) != TaskStatus.COMPLETED) {
+                                                                parityVm.playRitualCue(RitualSoundCue.TASK_COMPLETE)
+                                                            }
+                                                            mainVm.toggleTaskDone(task)
+                                                        },
                                                         onOpenPlanner = { currentTab = CadenceTab.PLAN },
                                                         onOpenAi = { showKoraAi = true },
                                                         onOpenProfile = { showProfileSettings = true },
@@ -1283,7 +1437,9 @@ private fun AuthenticatedCadenceApp(
                                                         onOpenSoundscapeMixer = {
                                                             openAudioMixerSignal += 1
                                                             currentTab = CadenceTab.FOCUS
-                                                        }
+                                                        },
+                                                        unreadAlertCount = unreadAlertCount,
+                                                        onOpenAlertCenter = { showAlertCenter = true }
                                                     )
 
                                                     CadenceTab.FOCUS -> FocusScreen(
@@ -1336,7 +1492,10 @@ private fun AuthenticatedCadenceApp(
                                                         onRecordLap = { label -> mainVm.recordStopwatchLap(label) },
                                                         onUpdateLapLabel = { lapId, label -> mainVm.updateStopwatchLapLabel(lapId, label) },
                                                         onAddActivity = { mainVm.addCustomActivity(it) },
-                                                        onSaveSessionStamp = { mainVm.saveSessionStamp(it) },
+                                                        onSaveSessionStamp = {
+                                                            parityVm.playRitualCue(RitualSoundCue.STAMP_SEAL)
+                                                            mainVm.saveSessionStamp(it)
+                                                        },
                                                         onDeleteStampPhoto = { mainVm.deleteStampPhoto(it) },
                                                         onDismissFeedback = { mainVm.dismissCompletionFeedback() },
                                                         onOpenShield = { currentTab = CadenceTab.SHIELD },
@@ -1416,7 +1575,11 @@ private fun AuthenticatedCadenceApp(
                                                             events = blockingEvents,
                                                             todayKey = DateUtils.todayKey()
                                                         ).resistedToday,
-                                                        onToggleZeroRisk = { mainVm.setZeroRiskMode(it) }
+                                                        onToggleZeroRisk = { mainVm.setZeroRiskMode(it) },
+                                                        blockAppsDuringFocus = blockAppsDuringFocus,
+                                                        guardedAppsCount = remember(blockedPackages, appBlocklists) {
+                                                            DisciplineRuleEngine.resolveFocusBlockedPackages(blockedPackages, appBlocklists).size
+                                                        }
                                                     )
 
                                                     CadenceTab.SHIELD -> ShieldScreen(
@@ -1463,7 +1626,11 @@ private fun AuthenticatedCadenceApp(
                                                         },
                                                         calendarSyncState = calendarSyncState,
                                                         onToggleCalendarAutoShield = { parityVm.setCalendarAutoShieldEnabled(it) },
-                                                        onOpenPlannerForCalendar = { currentTab = CadenceTab.PLAN }
+                                                        onOpenPlannerForCalendar = { currentTab = CadenceTab.PLAN },
+                                                        blockAppsDuringFocus = blockAppsDuringFocus,
+                                                        focusSessionActive = timerState.running && !timerState.paused && timerState.phase == "FOCUS",
+                                                        focusSessionPausedOrBreak = timerState.running && (timerState.paused || timerState.phase != "FOCUS"),
+                                                        onToggleBlockAppsDuringFocus = { mainVm.setBlockAppsDuringFocus(it) }
                                                     )
 
                                                     CadenceTab.PLAN -> PlannerScreen(
@@ -1476,7 +1643,12 @@ private fun AuthenticatedCadenceApp(
                                                         onAddTask = { title, notes, sub, type, prio, diff, est, due, sched, startMin, rec ->
                                                             mainVm.addTask(title, notes, sub, type, prio, diff, est, due, sched, startMin, rec)
                                                         },
-                                                        onToggleTask = { mainVm.toggleTaskDone(it) },
+                                                        onToggleTask = { task ->
+                                                            if (TaskStatus.safeParse(task.status) != TaskStatus.COMPLETED) {
+                                                                parityVm.playRitualCue(RitualSoundCue.TASK_COMPLETE)
+                                                            }
+                                                            mainVm.toggleTaskDone(task)
+                                                        },
                                                         onDeleteTask = { mainVm.deleteTask(it) },
                                                         onStartFocus = { task ->
                                                             mainVm.configureTimerDraft(
@@ -1595,9 +1767,47 @@ private fun AuthenticatedCadenceApp(
                                 onStatusMessage = { msg -> mainVm.emitMessage(msg) }
                             )
                         }
+
+                        if (showDonationCenter) {
+                            DonationCenterSheet(
+                                onDismiss = { showDonationCenter = false },
+                                onNotify = { msg -> mainVm.emitMessage(msg) }
+                            )
+                        }
+
+                        if (showAlertCenter) {
+                            AlertCenterSheet(
+                                alerts = alertHistory,
+                                onDismiss = { showAlertCenter = false },
+                                onActionClick = { alert -> mainVm.performAlertAction(alert) },
+                                onMarkRead = { id -> mainVm.markAlertRead(id) },
+                                onMarkAllRead = { mainVm.markAllAlertsRead() },
+                                onClearAll = { mainVm.clearAlertHistory() },
+                                onOpenSettings = {
+                                    showAlertCenter = false
+                                    showNotificationSettings = true
+                                }
+                            )
+                        }
+
+                        val availableRelease = pendingUpdateRelease
+                        if (availableRelease != null &&
+                            activeMilestone == null &&
+                            completionFeedback == null &&
+                            !showWeeklyRecap &&
+                            !showDonationCenter &&
+                            !showAlertCenter
+                        ) {
+                            UpdateAvailableSheet(
+                                release = availableRelease,
+                                onDismissLater = { mainVm.dismissPendingUpdateLater() },
+                                onNotify = { msg -> mainVm.emitMessage(msg) }
+                            )
+                        }
                     }
                 }
             }
+        }
         }
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.data.CadenceThemeId
+import com.example.domain.RitualSoundCue
 
 private val DaylightCleanScheme = lightColorScheme(
     primary = EmeraldPrimary,
@@ -171,6 +172,7 @@ val CadenceShapes = Shapes(
 
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 val LocalCadenceThemeId = staticCompositionLocalOf { CadenceThemeId.DAYLIGHT_PAPER }
+val LocalRitualSoundPlayer = staticCompositionLocalOf<(RitualSoundCue) -> Unit> { {} }
 
 @Composable
 fun CadenceTheme(

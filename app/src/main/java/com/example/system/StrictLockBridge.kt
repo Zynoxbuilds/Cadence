@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class StrictLockSnapshot(
     val active: Boolean = false,
+    val strictFocusMode: Boolean = false,
     val activeEndEpochMs: Long = 0L,
     val blockedPackages: Set<String> = emptySet(),
     val limitReachedPackages: Set<String> = emptySet(),
@@ -45,11 +46,13 @@ object StrictLockBridge {
         scheduledBlockTitle: String = _state.value.scheduledBlockTitle,
         enabledFeedGuards: Set<FeedGuardTarget> = _state.value.enabledFeedGuards,
         feedGuardDisclosureAccepted: Boolean = _state.value.feedGuardDisclosureAccepted,
-        strictBlockMultiWindow: Boolean = _state.value.strictBlockMultiWindow
+        strictBlockMultiWindow: Boolean = _state.value.strictBlockMultiWindow,
+        strictFocusMode: Boolean = _state.value.strictFocusMode
     ) {
         val anyBlocking = active || limitReachedPackages.isNotEmpty() || scheduledBlockingActive
         _state.value = _state.value.copy(
             active = active,
+            strictFocusMode = if (active) strictFocusMode else false,
             activeEndEpochMs = if (active) activeEndEpochMs else 0L,
             blockedPackages = blockedPackages,
             limitReachedPackages = limitReachedPackages,
@@ -62,6 +65,19 @@ object StrictLockBridge {
             strictBlockMultiWindow = strictBlockMultiWindow,
             emergencyPauseUntilMs = pauseUntilMs,
             showShieldScreen = if (!anyBlocking && enabledFeedGuards.isEmpty()) false else _state.value.showShieldScreen
+        )
+    }
+
+    /** Clears an expired focus lock even if the UI process was killed before the timer finished. */
+    fun clearExpiredFocusLock() {
+        val current = _state.value
+        if (!current.active) return
+        val anyOtherBlocking = current.limitReachedPackages.isNotEmpty() || current.scheduledBlockingActive
+        _state.value = current.copy(
+            active = false,
+            strictFocusMode = false,
+            activeEndEpochMs = 0L,
+            showShieldScreen = if (!anyOtherBlocking && current.enabledFeedGuards.isEmpty()) false else current.showShieldScreen
         )
     }
 

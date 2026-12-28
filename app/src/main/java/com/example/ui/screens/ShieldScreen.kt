@@ -139,7 +139,11 @@ fun ShieldScreen(
     onLogBlockEvent: (String, String, BlockingEventType, Int?) -> Unit,
     calendarSyncState: CalendarSyncSnapshot = CalendarSyncSnapshot(),
     onToggleCalendarAutoShield: (Boolean) -> Unit = {},
-    onOpenPlannerForCalendar: () -> Unit = {}
+    onOpenPlannerForCalendar: () -> Unit = {},
+    blockAppsDuringFocus: Boolean = true,
+    focusSessionActive: Boolean = false,
+    focusSessionPausedOrBreak: Boolean = false,
+    onToggleBlockAppsDuringFocus: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -353,6 +357,128 @@ fun ShieldScreen(
 
         when (activeTab) {
             ShieldTab.APPS -> {
+                // Focus-Only App Blocking card
+                item {
+                    val effectiveBlockedCount = remember(blockedPackages, appBlocklists) {
+                        DisciplineRuleEngine.resolveFocusBlockedPackages(blockedPackages, appBlocklists).size
+                    }
+                    val isActivelyBlocking = focusSessionActive && blockAppsDuringFocus && accessibilityEnabled && effectiveBlockedCount > 0
+                    val statusLabel = when {
+                        isActivelyBlocking -> "Blocking now"
+                        focusSessionPausedOrBreak && blockAppsDuringFocus -> "Unlocked"
+                        !blockAppsDuringFocus -> "Off"
+                        effectiveBlockedCount > 0 -> "$effectiveBlockedCount guarded"
+                        else -> "Pick apps"
+                    }
+                    val statusBg = if (isActivelyBlocking) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    }
+                    val statusFg = if (isActivelyBlocking) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(
+                                1.dp,
+                                if (isActivelyBlocking) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                else MaterialTheme.colorScheme.outlineVariant,
+                                RoundedCornerShape(16.dp)
+                            )
+                            .padding(16.dp)
+                            .testTag("shield_focus_only_card"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Block only in Focus",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(statusBg)
+                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = statusLabel,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                            color = statusFg
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "Guarded apps and active rules lock only while a Focus session runs, then unlock on pause, break, or finish.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = blockAppsDuringFocus,
+                                onCheckedChange = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onToggleBlockAppsDuringFocus(it)
+                                },
+                                modifier = Modifier.testTag("shield_focus_only_toggle")
+                            )
+                        }
+                        if (blockAppsDuringFocus && !accessibilityEnabled) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        if (feedGuardDisclosureAccepted) {
+                                            UsageStatsHelper.openAccessibilitySettings(context)
+                                        } else {
+                                            openA11yAfterDisclosure = true
+                                            pendingFeedTarget = null
+                                            showShortsDisclosure = true
+                                        }
+                                    }
+                                    .padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Accessibility Shield required to pause apps",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "Enable →",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        } else if (blockAppsDuringFocus && effectiveBlockedCount == 0) {
+                            Text(
+                                text = "Select apps below or add a rule to start guarding them during Focus.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+
                 // One-tap starter rule presets when clean (Phase 1 decision #4!)
                 if (appBlocklists.isEmpty()) {
                     item {

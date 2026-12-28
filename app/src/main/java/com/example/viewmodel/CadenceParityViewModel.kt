@@ -42,11 +42,14 @@ import com.example.domain.DisciplineRuleEngine
 import com.example.domain.DuoStreakEngine
 import com.example.domain.GamificationEngine
 import com.example.domain.OnboardingInsightRecord
+import com.example.domain.RitualSoundCue
+import com.example.domain.RitualSoundPack
 import com.example.system.ProceduralAudioEngine
 import com.example.system.StrictLockBridge
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -109,6 +112,10 @@ class CadenceParityViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 55)
     val completionChimeEnabled: StateFlow<Boolean> = localPrefs.completionChimeEnabledFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), true)
+    val uiSoundsEnabled: StateFlow<Boolean> = localPrefs.uiSoundsEnabledFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), true)
+    val uiSoundsVolume: StateFlow<Int> = localPrefs.uiSoundsVolumeFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), RitualSoundPack.DEFAULT_UI_VOLUME_PERCENT)
     val customAudioUri: StateFlow<String> = localPrefs.customAudioUriFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), "")
     val shortsGuardEnabled: StateFlow<Boolean> = localPrefs.shortsGuardEnabledFlow
@@ -274,14 +281,73 @@ class CadenceParityViewModel(
         }
     }
 
+    fun setUiSoundsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            localPrefs.setUiSoundsEnabled(enabled)
+        }
+    }
+
+    fun setUiSoundsVolume(volume: Int) {
+        val clamped = volume.coerceIn(
+            RitualSoundPack.MIN_UI_VOLUME_PERCENT,
+            RitualSoundPack.MAX_UI_VOLUME_PERCENT
+        )
+        viewModelScope.launch {
+            localPrefs.setUiSoundsVolume(clamped)
+        }
+    }
+
+    fun playRitualCue(cue: RitualSoundCue, respectRingerMode: Boolean = true) {
+        if (!uiSoundsEnabled.value) return
+        audioEngine.playCue(
+            cue = cue,
+            volumePercent = uiSoundsVolume.value,
+            respectRingerMode = respectRingerMode
+        )
+    }
+
+    fun previewRitualPack() {
+        val vol = uiSoundsVolume.value
+        viewModelScope.launch {
+            audioEngine.playCue(
+                cue = RitualSoundCue.FOCUS_START,
+                volumePercent = vol,
+                respectRingerMode = false
+            )
+            delay(520L)
+            audioEngine.playCue(
+                cue = RitualSoundCue.MILESTONE_BLOOM,
+                volumePercent = vol,
+                respectRingerMode = false
+            )
+        }
+    }
+
+    fun playCompletionForMinutes(minutesFocused: Int) {
+        if (!completionChimeEnabled.value) return
+        if (GamificationEngine.qualifiesForRewards(minutesFocused)) {
+            audioEngine.playCue(
+                cue = RitualSoundCue.QUALIFYING_COMPLETE,
+                volumePercent = ambientVolume.value.coerceAtLeast(60),
+                respectRingerMode = true
+            )
+        } else if (uiSoundsEnabled.value) {
+            audioEngine.playCue(
+                cue = RitualSoundCue.WARMUP_COMPLETE,
+                volumePercent = uiSoundsVolume.value,
+                respectRingerMode = true
+            )
+        }
+    }
+
     fun playCompletionChime() {
         if (completionChimeEnabled.value) {
-            audioEngine.playCompletionChime(ambientVolume.value.coerceAtLeast(60))
+            audioEngine.playCompletionChime(ambientVolume.value.coerceAtLeast(60), respectRingerMode = true)
         }
     }
 
     fun previewCompletionChime() {
-        audioEngine.playCompletionChime(ambientVolume.value.coerceAtLeast(65))
+        audioEngine.playCompletionChime(ambientVolume.value.coerceAtLeast(65), respectRingerMode = false)
     }
 
     fun setCustomAudioUri(uri: String) {

@@ -205,7 +205,9 @@ fun FocusScreen(
     onToggleZeroRisk: (Boolean) -> Unit = {},
     completionChimeEnabled: Boolean = true,
     onToggleCompletionChime: (Boolean) -> Unit = {},
-    onPreviewCompletionChime: () -> Unit = {}
+    onPreviewCompletionChime: () -> Unit = {},
+    blockAppsDuringFocus: Boolean = true,
+    guardedAppsCount: Int = blockedPackages.size
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -276,6 +278,12 @@ fun FocusScreen(
     val currentMode = FocusTimerMode.safeParse(timerState.timerMode)
     val currentDiscipline = DisciplineMode.safeParse(timerState.disciplineMode)
     val blockingEnabled = currentDiscipline == DisciplineMode.STRICT
+    val autoShieldReady = blockAppsDuringFocus && guardedAppsCount > 0 && accessibilityEnabled
+    val focusShieldLive = if (timerState.running) {
+        !timerState.paused && timerState.phase == "FOCUS" && (blockingEnabled || autoShieldReady)
+    } else {
+        blockingEnabled || autoShieldReady
+    }
     val todayKey = remember { DateUtils.todayKey() }
     val todayMinutes = remember(sessions, todayKey) {
         sessions.filter { it.dateKey == todayKey && it.status == SessionStatus.COMPLETED.name }
@@ -396,7 +404,7 @@ fun FocusScreen(
                         AnimatedVisibility(visible = controlsVisibleInDesk, enter = fadeIn(), exit = fadeOut()) {
                             AmbientTopBar(
                                 activity = activeActivity,
-                                shieldActive = blockingEnabled,
+                                shieldActive = focusShieldLive,
                                 onScene = { showSceneSheet = true },
                                 onSound = { showAmbienceSheet = true },
                                 onFace = { showStyleSheet = true },
@@ -435,7 +443,7 @@ fun FocusScreen(
                     ) {
                         AmbientTopBar(
                             activity = activeActivity,
-                            shieldActive = blockingEnabled,
+                            shieldActive = focusShieldLive,
                             onScene = { showSceneSheet = true },
                             onSound = { showAmbienceSheet = true },
                             onFace = { showStyleSheet = true },
@@ -704,12 +712,21 @@ fun FocusScreen(
                         modifier = Modifier.weight(1f)
                     )
                     IdleControlPill(
-                        label = if (blockingEnabled) "Shield On" else "Shield",
-                        active = blockingEnabled,
+                        label = when {
+                            blockingEnabled -> "Strict On"
+                            autoShieldReady -> "$guardedAppsCount guarded"
+                            blockAppsDuringFocus && guardedAppsCount > 0 -> "Set Shield"
+                            else -> "Shield"
+                        },
+                        active = blockingEnabled || autoShieldReady,
                         icon = Icons.Outlined.Shield,
                         onClick = {
-                            val next = if (blockingEnabled) DisciplineMode.MANUAL else DisciplineMode.STRICT
-                            onConfigureDraft(timerState.plannedMinutes, timerState.breakMinutes, "FOCUS", "", activeActivity, next, currentMode, timerState.longBreakMinutes, timerState.totalCycles)
+                            if (guardedAppsCount == 0 && !blockingEnabled) {
+                                onOpenShield()
+                            } else {
+                                val next = if (blockingEnabled) DisciplineMode.MANUAL else DisciplineMode.STRICT
+                                onConfigureDraft(timerState.plannedMinutes, timerState.breakMinutes, "FOCUS", "", activeActivity, next, currentMode, timerState.longBreakMinutes, timerState.totalCycles)
+                            }
                         },
                         modifier = Modifier.weight(1f)
                     )

@@ -111,6 +111,7 @@ class FocusTimerService : Service() {
                     val rem = (endEpochMs - System.currentTimeMillis()).coerceAtLeast(0L)
                     nm?.notify(NOTIFICATION_ID, buildNotification(formatMs(rem), paused = false))
                     if (rem <= 0L) {
+                        StrictLockBridge.clearExpiredFocusLock()
                         CadenceFocusTileService.updateTileCache(this@FocusTimerService, QuickTileSnapshot(running = false))
                         postCompletionNotification(this@FocusTimerService, phaseLabel, subjectName)
                         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -222,23 +223,63 @@ class FocusTimerService : Service() {
 
         fun postCompletionNotification(context: Context, phase: String, subject: String) {
             ensureChannels(context)
+            val isFocusPhase = phase.equals("Focus", ignoreCase = true)
             val openIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(EXTRA_NOTIF_ACTION, ACTION_OPEN_FOCUS)
+                putExtra(EXTRA_NOTIF_ACTION, if (isFocusPhase) CadenceNotificationCenter.ACTION_NOTIF_SAVE_STAMP else ACTION_OPEN_FOCUS)
             }
             val pi = PendingIntent.getActivity(
                 context, 3, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            val notif = NotificationCompat.Builder(context, CHANNEL_NUDGE_ID)
+            val breakIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_NOTIF_ACTION, CadenceNotificationCenter.ACTION_NOTIF_START_BREAK)
+            }
+            val breakPi = PendingIntent.getActivity(
+                context, 5, breakIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val title = "$phase complete"
+            val body = if (isFocusPhase) {
+                "$subject finished. Save your session stamp or take a quiet break."
+            } else {
+                "Break finished. Ready to ease back into calm focus?"
+            }
+            val builder = NotificationCompat.Builder(context, CHANNEL_NUDGE_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("$phase complete")
-                .setContentText("$subject finished. Save your session stamp or take a quiet break.")
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
                 .setContentIntent(pi)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .build()
+            if (isFocusPhase) {
+                builder.addAction(0, "Start break", breakPi)
+                builder.addAction(0, "Save stamp", pi)
+            } else {
+                builder.addAction(0, "Open Focus", pi)
+            }
             context.getSystemService(NotificationManager::class.java)
-                ?.notify(COMPLETION_NOTIFICATION_ID, notif)
+                ?.notify(COMPLETION_NOTIFICATION_ID, builder.build())
+
+            val appContext = context.applicationContext
+            CoroutineScope(Dispatchers.IO).launch {
+                runCatching {
+                    com.example.data.LocalPreferences(appContext).recordAlertAndDelivery(
+                        record = com.example.domain.AlertRecord(
+                            id = "alert_complete_${System.currentTimeMillis()}",
+                            category = com.example.domain.NotificationCategory.FOCUS,
+                            title = title,
+                            body = body,
+                            createdAtEpochMs = System.currentTimeMillis(),
+                            unread = true,
+                            primaryAction = if (isFocusPhase) com.example.domain.AlertActionType.START_BREAK else com.example.domain.AlertActionType.OPEN_FOCUS,
+                            targetTitle = subject
+                        ),
+                        todayKey = com.example.core.DateUtils.todayKey(),
+                        countsTowardCap = false
+                    )
+                }
+            }
         }
 
         fun postScheduleReminder(context: Context, title: String, activity: String) {

@@ -173,6 +173,41 @@ object DisciplineRuleEngine {
     fun isDailyQuotaExceeded(list: AppBlocklist, usedMinutes: Int): Boolean =
         list.active && list.dailyLimitMinutes > 0L && usedMinutes >= list.dailyLimitMinutes.toInt()
 
+    /**
+     * Determine whether app-level focus blocking should be enforced right now.
+     * Unlocks automatically on pause, breaks, session finish, or countdown expiry.
+     */
+    fun shouldBlockDuringFocus(
+        running: Boolean,
+        paused: Boolean,
+        phase: String,
+        autoBlockDuringFocus: Boolean,
+        strictMode: Boolean,
+        isStopwatch: Boolean,
+        activeEndEpochMs: Long,
+        nowEpochMs: Long
+    ): Boolean {
+        if (!running || paused) return false
+        if (phase != "FOCUS") return false
+        if (!autoBlockDuringFocus && !strictMode) return false
+        if (!isStopwatch && activeEndEpochMs > 0L && nowEpochMs >= activeEndEpochMs) return false
+        return true
+    }
+
+    /**
+     * Union individually guarded packages with packages belonging to active AppBlocklist rules
+     * so both quick app checkboxes and "Focus sessions only" rules are enforced together.
+     */
+    fun resolveFocusBlockedPackages(
+        selectedPackages: Set<String>,
+        blocklists: List<AppBlocklist>
+    ): Set<String> = buildSet {
+        addAll(selectedPackages)
+        blocklists.forEach { list ->
+            if (list.active) addAll(list.packageNames)
+        }
+    }
+
     /** Detect overlapping scheduled tasks on the same day. */
     fun detectTaskConflicts(tasks: List<StudyTask>): List<ScheduleConflict> {
         val scheduled = tasks.filter {

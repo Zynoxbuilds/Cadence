@@ -68,6 +68,16 @@ class FocusBootReceiver : BroadcastReceiver() {
                     val next = com.example.domain.CalendarFocusEngine.nextReminderBlock(blocks, now)
                     CalendarBlockScheduler.scheduleNextBlockReminder(context.applicationContext, next)
                 }
+                val notifPrefs = prefs.notificationPrefsFlow.first()
+                if (notifPrefs.masterEnabled && notifPrefs.streakWillpowerEnabled) {
+                    CadenceNotificationCenter.scheduleDailyStreakCheck(context.applicationContext)
+                }
+                if (notifPrefs.masterEnabled && notifPrefs.tasksSchedulesEnabled) {
+                    val cachedNext = prefs.cachedNextReminderFlow.first()
+                    if (cachedNext != null && cachedNext.triggerEpochMs > System.currentTimeMillis() + 30_000L) {
+                        CadenceNotificationCenter.scheduleNextTaskOrScheduleReminder(context.applicationContext, cachedNext)
+                    }
+                }
             } finally {
                 pending.finish()
             }

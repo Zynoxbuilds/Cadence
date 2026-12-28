@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Eco
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Timer
@@ -126,7 +127,9 @@ fun HomeScreen(
     ambientMix: AmbientMixState = AmbientMixState(),
     audioPlaying: Boolean = false,
     onToggleSoundscapePlay: () -> Unit = {},
-    onOpenSoundscapeMixer: () -> Unit = {}
+    onOpenSoundscapeMixer: () -> Unit = {},
+    unreadAlertCount: Int = 0,
+    onOpenAlertCenter: () -> Unit = {}
 ) {
     val todayKey = remember { DateUtils.todayKey() }
     val gardenSnapshot = remember(sessions, todayKey) {
@@ -251,12 +254,40 @@ fun HomeScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(
-                    onClick = onOpenProfile,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("open_profile_button")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    IconButton(
+                        onClick = onOpenAlertCenter,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("open_alert_center_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.NotificationsNone,
+                                contentDescription = if (unreadAlertCount > 0) "Alerts ($unreadAlertCount unread)" else "Alerts",
+                                tint = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            if (unreadAlertCount > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary)
+                                )
+                            }
+                        }
+                    }
+                    IconButton(
+                        onClick = onOpenProfile,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("open_profile_button")
+                    ) {
                     val imgUrl = photoUrl ?: profile.photoUrl.ifBlank { null }
                     if (!imgUrl.isNullOrBlank()) {
                         AsyncImage(
@@ -282,6 +313,7 @@ fun HomeScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
+                    }
                     }
                 }
             }

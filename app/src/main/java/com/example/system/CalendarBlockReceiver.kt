@@ -33,10 +33,22 @@ class CalendarBlockReceiver : BroadcastReceiver() {
 
                 val timer = prefs.timerStateFlow.first()
                 if (!timer.running && title.isNotBlank()) {
-                    CalendarBlockScheduler.postBlockReminderNotification(
+                    val cleanTitle = CalendarFocusEngine.cleanBlockTitle(title)
+                    val clampedMins = minutes.coerceIn(
+                        CalendarFocusEngine.MIN_BLOCK_MINUTES,
+                        CalendarFocusEngine.MAX_BLOCK_MINUTES
+                    )
+                    CadenceNotificationCenter.postAlert(
                         context = appContext,
-                        title = title,
-                        durationMinutes = minutes
+                        category = com.example.domain.NotificationCategory.TASKS_SCHEDULES,
+                        title = cleanTitle,
+                        body = "${clampedMins}m Focus Block starting soon. Tap to open Focus with Shield ready.",
+                        notificationId = 4301,
+                        primaryAction = com.example.domain.AlertActionType.START_FOCUS_25,
+                        secondaryAction = com.example.domain.AlertActionType.SNOOZE_15,
+                        targetTitle = cleanTitle,
+                        durationMinutes = clampedMins,
+                        dedupKey = "cal_${cleanTitle}_${com.example.core.DateUtils.todayKey()}"
                     )
                 }
 

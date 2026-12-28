@@ -10,11 +10,18 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.AlertActionType
+import com.example.domain.AlertRecord
 import com.example.domain.DesiredOutcome
 import com.example.domain.DistractionLeak
 import com.example.domain.FocusArchetype
 import com.example.domain.HardestWindow
+import com.example.domain.NotificationCategory
+import com.example.domain.NotificationPolicyEngine
+import com.example.domain.NotificationPreferences
 import com.example.domain.OnboardingInsightRecord
+import com.example.domain.ReminderKind
+import com.example.domain.ScheduledReminderTarget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
@@ -81,10 +88,13 @@ class LocalPreferences(private val context: Context) {
         val AMBIENT_MIX_CSV = stringPreferencesKey("ambient_mix_csv")
         val AMBIENT_VOLUME = intPreferencesKey("ambient_volume")
         val COMPLETION_CHIME_ENABLED = booleanPreferencesKey("completion_chime_enabled")
+        val UI_SOUNDS_ENABLED = booleanPreferencesKey("ui_sounds_enabled")
+        val UI_SOUNDS_VOLUME = intPreferencesKey("ui_sounds_volume")
         val CUSTOM_AUDIO_URI = stringPreferencesKey("custom_audio_uri")
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val BLOCKED_PACKAGES = stringSetPreferencesKey("blocked_packages")
+        val BLOCK_APPS_DURING_FOCUS = booleanPreferencesKey("block_apps_during_focus")
         val DAILY_DISTRACTION_LIMIT_MIN = intPreferencesKey("daily_distraction_limit_min")
         val DAILY_SCREEN_TIME_GOAL_MIN = intPreferencesKey("daily_screen_time_goal_min")
         val ACCESSIBILITY_DISCLOSED = booleanPreferencesKey("accessibility_disclosed")
@@ -153,6 +163,26 @@ class LocalPreferences(private val context: Context) {
         val CALENDAR_KEYWORDS_CSV = stringPreferencesKey("calendar_keywords_csv")
         val CELEBRATED_MILESTONE_IDS = stringSetPreferencesKey("celebrated_milestone_ids")
         val MILESTONES_SEEDED = booleanPreferencesKey("milestones_seeded")
+        val LAST_UPDATE_CHECK_EPOCH = longPreferencesKey("last_update_check_epoch")
+        val DISMISSED_UPDATE_VERSION = stringPreferencesKey("dismissed_update_version")
+        val NOTIF_MASTER_ENABLED = booleanPreferencesKey("notif_master_enabled")
+        val NOTIF_FOCUS_ENABLED = booleanPreferencesKey("notif_focus_enabled")
+        val NOTIF_TASKS_ENABLED = booleanPreferencesKey("notif_tasks_enabled")
+        val NOTIF_STREAK_ENABLED = booleanPreferencesKey("notif_streak_enabled")
+        val NOTIF_SHIELD_ENABLED = booleanPreferencesKey("notif_shield_enabled")
+        val NOTIF_QUIET_ENABLED = booleanPreferencesKey("notif_quiet_enabled")
+        val NOTIF_QUIET_START_MIN = intPreferencesKey("notif_quiet_start_min")
+        val NOTIF_QUIET_END_MIN = intPreferencesKey("notif_quiet_end_min")
+        val NOTIF_DAILY_CAP = intPreferencesKey("notif_daily_cap")
+        val NOTIF_SENT_TODAY_COUNT = intPreferencesKey("notif_sent_today_count")
+        val NOTIF_SENT_TODAY_DATE = stringPreferencesKey("notif_sent_today_date")
+        val NOTIF_DEDUP_KEYS = stringSetPreferencesKey("notif_dedup_keys")
+        val NOTIF_LAST_STREAK_DATE = stringPreferencesKey("notif_last_streak_date")
+        val NOTIF_ALERT_HISTORY_JSON = stringPreferencesKey("notif_alert_history_json")
+        val NOTIF_NEXT_REMINDER_JSON = stringPreferencesKey("notif_next_reminder_json")
+        val NOTIF_CACHED_STREAK_DAYS = intPreferencesKey("notif_cached_streak_days")
+        val NOTIF_CACHED_TODAY_MIN = intPreferencesKey("notif_cached_today_min")
+        val NOTIF_CACHED_TODAY_KEY = stringPreferencesKey("notif_cached_today_key")
     }
 
     val darkThemeFlow: Flow<Boolean> = context.cadenceDataStore.data.map { prefs ->
@@ -165,6 +195,49 @@ class LocalPreferences(private val context: Context) {
 
     val milestonesSeededFlow: Flow<Boolean> = context.cadenceDataStore.data.map { prefs ->
         prefs[Keys.MILESTONES_SEEDED] ?: false
+    }
+
+    val lastUpdateCheckEpochFlow: Flow<Long> = context.cadenceDataStore.data.map { prefs ->
+        prefs[Keys.LAST_UPDATE_CHECK_EPOCH] ?: 0L
+    }
+
+    val dismissedUpdateVersionFlow: Flow<String> = context.cadenceDataStore.data.map { prefs ->
+        prefs[Keys.DISMISSED_UPDATE_VERSION].orEmpty()
+    }
+
+    val notificationPrefsFlow: Flow<NotificationPreferences> = context.cadenceDataStore.data.map { prefs ->
+        NotificationPreferences(
+            masterEnabled = prefs[Keys.NOTIF_MASTER_ENABLED] ?: true,
+            focusEnabled = prefs[Keys.NOTIF_FOCUS_ENABLED] ?: true,
+            tasksSchedulesEnabled = prefs[Keys.NOTIF_TASKS_ENABLED] ?: true,
+            streakWillpowerEnabled = prefs[Keys.NOTIF_STREAK_ENABLED] ?: true,
+            shieldLimitsEnabled = prefs[Keys.NOTIF_SHIELD_ENABLED] ?: true,
+            quietHoursEnabled = prefs[Keys.NOTIF_QUIET_ENABLED] ?: true,
+            quietStartMinutes = (prefs[Keys.NOTIF_QUIET_START_MIN] ?: NotificationPolicyEngine.DEFAULT_QUIET_START_MIN).coerceIn(0, 1439),
+            quietEndMinutes = (prefs[Keys.NOTIF_QUIET_END_MIN] ?: NotificationPolicyEngine.DEFAULT_QUIET_END_MIN).coerceIn(0, 1439),
+            dailyCap = (prefs[Keys.NOTIF_DAILY_CAP] ?: NotificationPolicyEngine.DEFAULT_DAILY_CAP)
+                .coerceIn(NotificationPolicyEngine.MIN_DAILY_CAP, NotificationPolicyEngine.MAX_DAILY_CAP),
+            sentTodayCount = (prefs[Keys.NOTIF_SENT_TODAY_COUNT] ?: 0).coerceAtLeast(0),
+            sentTodayDateKey = prefs[Keys.NOTIF_SENT_TODAY_DATE].orEmpty(),
+            dedupKeys = prefs[Keys.NOTIF_DEDUP_KEYS] ?: emptySet(),
+            lastStreakCheckDateKey = prefs[Keys.NOTIF_LAST_STREAK_DATE].orEmpty()
+        )
+    }
+
+    val alertHistoryFlow: Flow<List<AlertRecord>> = context.cadenceDataStore.data.map { prefs ->
+        decodeAlerts(prefs[Keys.NOTIF_ALERT_HISTORY_JSON].orEmpty())
+    }
+
+    val cachedNextReminderFlow: Flow<ScheduledReminderTarget?> = context.cadenceDataStore.data.map { prefs ->
+        decodeReminderTarget(prefs[Keys.NOTIF_NEXT_REMINDER_JSON].orEmpty())
+    }
+
+    val cachedStreakSnapshotFlow: Flow<Triple<Int, Int, String>> = context.cadenceDataStore.data.map { prefs ->
+        Triple(
+            prefs[Keys.NOTIF_CACHED_STREAK_DAYS] ?: 0,
+            prefs[Keys.NOTIF_CACHED_TODAY_MIN] ?: 0,
+            prefs[Keys.NOTIF_CACHED_TODAY_KEY].orEmpty()
+        )
     }
 
     val themeIdFlow: Flow<CadenceThemeId> = context.cadenceDataStore.data.map { prefs ->
@@ -217,6 +290,18 @@ class LocalPreferences(private val context: Context) {
         prefs[Keys.COMPLETION_CHIME_ENABLED] ?: true
     }
 
+    val uiSoundsEnabledFlow: Flow<Boolean> = context.cadenceDataStore.data.map { prefs ->
+        prefs[Keys.UI_SOUNDS_ENABLED] ?: true
+    }
+
+    val uiSoundsVolumeFlow: Flow<Int> = context.cadenceDataStore.data.map { prefs ->
+        (prefs[Keys.UI_SOUNDS_VOLUME] ?: com.example.domain.RitualSoundPack.DEFAULT_UI_VOLUME_PERCENT)
+            .coerceIn(
+                com.example.domain.RitualSoundPack.MIN_UI_VOLUME_PERCENT,
+                com.example.domain.RitualSoundPack.MAX_UI_VOLUME_PERCENT
+            )
+    }
+
     val calendarSyncEnabledFlow: Flow<Boolean> = context.cadenceDataStore.data.map { prefs ->
         prefs[Keys.CALENDAR_SYNC_ENABLED] ?: false
     }
@@ -243,6 +328,10 @@ class LocalPreferences(private val context: Context) {
 
     val blockedPackagesFlow: Flow<Set<String>> = context.cadenceDataStore.data.map { prefs ->
         prefs[Keys.BLOCKED_PACKAGES] ?: emptySet()
+    }
+
+    val blockAppsDuringFocusFlow: Flow<Boolean> = context.cadenceDataStore.data.map { prefs ->
+        prefs[Keys.BLOCK_APPS_DURING_FOCUS] ?: true
     }
 
     val distractionLimitMinutesFlow: Flow<Int> = context.cadenceDataStore.data.map { prefs ->
@@ -439,6 +528,19 @@ class LocalPreferences(private val context: Context) {
         context.cadenceDataStore.edit { it[Keys.COMPLETION_CHIME_ENABLED] = enabled }
     }
 
+    suspend fun setUiSoundsEnabled(enabled: Boolean) {
+        context.cadenceDataStore.edit { it[Keys.UI_SOUNDS_ENABLED] = enabled }
+    }
+
+    suspend fun setUiSoundsVolume(volume: Int) {
+        context.cadenceDataStore.edit {
+            it[Keys.UI_SOUNDS_VOLUME] = volume.coerceIn(
+                com.example.domain.RitualSoundPack.MIN_UI_VOLUME_PERCENT,
+                com.example.domain.RitualSoundPack.MAX_UI_VOLUME_PERCENT
+            )
+        }
+    }
+
     suspend fun setCalendarSyncEnabled(enabled: Boolean) {
         context.cadenceDataStore.edit { it[Keys.CALENDAR_SYNC_ENABLED] = enabled }
     }
@@ -474,6 +576,10 @@ class LocalPreferences(private val context: Context) {
 
     suspend fun setBlockedPackages(packages: Set<String>) {
         context.cadenceDataStore.edit { it[Keys.BLOCKED_PACKAGES] = packages }
+    }
+
+    suspend fun setBlockAppsDuringFocus(enabled: Boolean) {
+        context.cadenceDataStore.edit { it[Keys.BLOCK_APPS_DURING_FOCUS] = enabled }
     }
 
     suspend fun setDistractionLimitMinutes(minutes: Int) {
@@ -642,6 +748,146 @@ class LocalPreferences(private val context: Context) {
         context.cadenceDataStore.edit { it[Keys.LAST_COMPLETED_FOCUS_EPOCH] = epochMs }
     }
 
+    suspend fun setLastUpdateCheckEpoch(epochMs: Long) {
+        context.cadenceDataStore.edit { it[Keys.LAST_UPDATE_CHECK_EPOCH] = epochMs }
+    }
+
+    suspend fun setDismissedUpdateVersion(versionTag: String) {
+        context.cadenceDataStore.edit { it[Keys.DISMISSED_UPDATE_VERSION] = versionTag.trim() }
+    }
+
+    suspend fun updateNotificationPrefs(updated: NotificationPreferences) {
+        context.cadenceDataStore.edit { prefs ->
+            prefs[Keys.NOTIF_MASTER_ENABLED] = updated.masterEnabled
+            prefs[Keys.NOTIF_FOCUS_ENABLED] = updated.focusEnabled
+            prefs[Keys.NOTIF_TASKS_ENABLED] = updated.tasksSchedulesEnabled
+            prefs[Keys.NOTIF_STREAK_ENABLED] = updated.streakWillpowerEnabled
+            prefs[Keys.NOTIF_SHIELD_ENABLED] = updated.shieldLimitsEnabled
+            prefs[Keys.NOTIF_QUIET_ENABLED] = updated.quietHoursEnabled
+            prefs[Keys.NOTIF_QUIET_START_MIN] = updated.quietStartMinutes.coerceIn(0, 1439)
+            prefs[Keys.NOTIF_QUIET_END_MIN] = updated.quietEndMinutes.coerceIn(0, 1439)
+            prefs[Keys.NOTIF_DAILY_CAP] = updated.dailyCap
+                .coerceIn(NotificationPolicyEngine.MIN_DAILY_CAP, NotificationPolicyEngine.MAX_DAILY_CAP)
+            prefs[Keys.NOTIF_SENT_TODAY_COUNT] = updated.sentTodayCount.coerceAtLeast(0)
+            prefs[Keys.NOTIF_SENT_TODAY_DATE] = updated.sentTodayDateKey
+            prefs[Keys.NOTIF_DEDUP_KEYS] = updated.dedupKeys
+            prefs[Keys.NOTIF_LAST_STREAK_DATE] = updated.lastStreakCheckDateKey
+        }
+    }
+
+    suspend fun setNotificationMasterEnabled(enabled: Boolean) {
+        context.cadenceDataStore.edit { it[Keys.NOTIF_MASTER_ENABLED] = enabled }
+    }
+
+    suspend fun setNotificationCategoryEnabled(category: NotificationCategory, enabled: Boolean) {
+        context.cadenceDataStore.edit { prefs ->
+            when (category) {
+                NotificationCategory.FOCUS -> prefs[Keys.NOTIF_FOCUS_ENABLED] = enabled
+                NotificationCategory.TASKS_SCHEDULES -> prefs[Keys.NOTIF_TASKS_ENABLED] = enabled
+                NotificationCategory.STREAK_WILLPOWER -> prefs[Keys.NOTIF_STREAK_ENABLED] = enabled
+                NotificationCategory.SHIELD_LIMITS -> prefs[Keys.NOTIF_SHIELD_ENABLED] = enabled
+            }
+        }
+    }
+
+    suspend fun setQuietHours(enabled: Boolean, startMinutes: Int, endMinutes: Int) {
+        context.cadenceDataStore.edit { prefs ->
+            prefs[Keys.NOTIF_QUIET_ENABLED] = enabled
+            prefs[Keys.NOTIF_QUIET_START_MIN] = startMinutes.coerceIn(0, 1439)
+            prefs[Keys.NOTIF_QUIET_END_MIN] = endMinutes.coerceIn(0, 1439)
+        }
+    }
+
+    suspend fun setNotificationDailyCap(cap: Int) {
+        context.cadenceDataStore.edit {
+            it[Keys.NOTIF_DAILY_CAP] = cap.coerceIn(
+                NotificationPolicyEngine.MIN_DAILY_CAP,
+                NotificationPolicyEngine.MAX_DAILY_CAP
+            )
+        }
+    }
+
+    suspend fun setLastStreakCheckDate(dateKey: String) {
+        context.cadenceDataStore.edit { it[Keys.NOTIF_LAST_STREAK_DATE] = dateKey }
+    }
+
+    suspend fun saveCachedStreakSnapshot(streakDays: Int, todayFocusedMinutes: Int, todayKey: String) {
+        context.cadenceDataStore.edit { prefs ->
+            prefs[Keys.NOTIF_CACHED_STREAK_DAYS] = streakDays.coerceAtLeast(0)
+            prefs[Keys.NOTIF_CACHED_TODAY_MIN] = todayFocusedMinutes.coerceAtLeast(0)
+            prefs[Keys.NOTIF_CACHED_TODAY_KEY] = todayKey
+        }
+    }
+
+    suspend fun saveCachedNextReminder(target: ScheduledReminderTarget?) {
+        context.cadenceDataStore.edit { prefs ->
+            if (target == null) {
+                prefs.remove(Keys.NOTIF_NEXT_REMINDER_JSON)
+            } else {
+                prefs[Keys.NOTIF_NEXT_REMINDER_JSON] = encodeReminderTarget(target)
+            }
+        }
+    }
+
+    suspend fun recordAlertAndDelivery(
+        record: AlertRecord,
+        todayKey: String,
+        dedupKey: String = "",
+        countsTowardCap: Boolean = true
+    ) {
+        context.cadenceDataStore.edit { prefs ->
+            val currentPrefs = NotificationPreferences(
+                masterEnabled = prefs[Keys.NOTIF_MASTER_ENABLED] ?: true,
+                focusEnabled = prefs[Keys.NOTIF_FOCUS_ENABLED] ?: true,
+                tasksSchedulesEnabled = prefs[Keys.NOTIF_TASKS_ENABLED] ?: true,
+                streakWillpowerEnabled = prefs[Keys.NOTIF_STREAK_ENABLED] ?: true,
+                shieldLimitsEnabled = prefs[Keys.NOTIF_SHIELD_ENABLED] ?: true,
+                quietHoursEnabled = prefs[Keys.NOTIF_QUIET_ENABLED] ?: true,
+                quietStartMinutes = prefs[Keys.NOTIF_QUIET_START_MIN] ?: NotificationPolicyEngine.DEFAULT_QUIET_START_MIN,
+                quietEndMinutes = prefs[Keys.NOTIF_QUIET_END_MIN] ?: NotificationPolicyEngine.DEFAULT_QUIET_END_MIN,
+                dailyCap = prefs[Keys.NOTIF_DAILY_CAP] ?: NotificationPolicyEngine.DEFAULT_DAILY_CAP,
+                sentTodayCount = prefs[Keys.NOTIF_SENT_TODAY_COUNT] ?: 0,
+                sentTodayDateKey = prefs[Keys.NOTIF_SENT_TODAY_DATE].orEmpty(),
+                dedupKeys = prefs[Keys.NOTIF_DEDUP_KEYS] ?: emptySet(),
+                lastStreakCheckDateKey = prefs[Keys.NOTIF_LAST_STREAK_DATE].orEmpty()
+            )
+            val next = NotificationPolicyEngine.recordDelivery(
+                prefs = currentPrefs,
+                todayKey = todayKey,
+                dedupKey = dedupKey,
+                countsTowardCap = countsTowardCap
+            )
+            prefs[Keys.NOTIF_SENT_TODAY_DATE] = next.sentTodayDateKey
+            prefs[Keys.NOTIF_SENT_TODAY_COUNT] = next.sentTodayCount
+            prefs[Keys.NOTIF_DEDUP_KEYS] = next.dedupKeys
+            val existing = decodeAlerts(prefs[Keys.NOTIF_ALERT_HISTORY_JSON].orEmpty())
+            val merged = NotificationPolicyEngine.appendAlert(existing, record)
+            prefs[Keys.NOTIF_ALERT_HISTORY_JSON] = encodeAlerts(merged)
+        }
+    }
+
+    suspend fun markAlertRead(id: String) {
+        context.cadenceDataStore.edit { prefs ->
+            val updated = decodeAlerts(prefs[Keys.NOTIF_ALERT_HISTORY_JSON].orEmpty()).map {
+                if (it.id == id) it.copy(unread = false) else it
+            }
+            prefs[Keys.NOTIF_ALERT_HISTORY_JSON] = encodeAlerts(updated)
+        }
+    }
+
+    suspend fun markAllAlertsRead() {
+        context.cadenceDataStore.edit { prefs ->
+            val updated = decodeAlerts(prefs[Keys.NOTIF_ALERT_HISTORY_JSON].orEmpty()).map {
+                it.copy(unread = false)
+            }
+            prefs[Keys.NOTIF_ALERT_HISTORY_JSON] = encodeAlerts(updated)
+        }
+    }
+
+    suspend fun clearAlertHistory() {
+        context.cadenceDataStore.edit { it.remove(Keys.NOTIF_ALERT_HISTORY_JSON) }
+    }
+
     suspend fun saveTimerState(state: LocalFocusTimerState) {
         context.cadenceDataStore.edit { prefs ->
             prefs[Keys.TIMER_RUNNING] = state.running
@@ -711,6 +957,83 @@ class LocalPreferences(private val context: Context) {
                     }
                 }
             }.getOrDefault(emptyList())
+        }
+
+        private fun encodeAlerts(alerts: List<AlertRecord>): String {
+            if (alerts.isEmpty()) return ""
+            val arr = JSONArray()
+            alerts.take(NotificationPolicyEngine.MAX_ALERT_HISTORY).forEach { a ->
+                arr.put(
+                    JSONObject()
+                        .put("id", a.id)
+                        .put("category", a.category.name)
+                        .put("title", a.title)
+                        .put("body", a.body)
+                        .put("createdAtEpochMs", a.createdAtEpochMs)
+                        .put("unread", a.unread)
+                        .put("primaryAction", a.primaryAction.name)
+                        .put("actionLabel", a.actionLabel)
+                        .put("targetId", a.targetId)
+                        .put("targetTitle", a.targetTitle)
+                        .put("durationMinutes", a.durationMinutes)
+                )
+            }
+            return arr.toString()
+        }
+
+        private fun decodeAlerts(raw: String): List<AlertRecord> {
+            if (raw.isBlank()) return emptyList()
+            return runCatching {
+                val arr = JSONArray(raw)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        val action = AlertActionType.safeParse(o.optString("primaryAction"))
+                        add(
+                            AlertRecord(
+                                id = o.optString("id"),
+                                category = NotificationCategory.safeParse(o.optString("category")),
+                                title = o.optString("title"),
+                                body = o.optString("body"),
+                                createdAtEpochMs = o.optLong("createdAtEpochMs"),
+                                unread = o.optBoolean("unread", false),
+                                primaryAction = action,
+                                actionLabel = o.optString("actionLabel", action.defaultLabel),
+                                targetId = o.optString("targetId"),
+                                targetTitle = o.optString("targetTitle"),
+                                durationMinutes = o.optInt("durationMinutes", 25)
+                            )
+                        )
+                    }
+                }
+            }.getOrDefault(emptyList())
+        }
+
+        private fun encodeReminderTarget(t: ScheduledReminderTarget): String =
+            JSONObject()
+                .put("id", t.id)
+                .put("kind", t.kind.name)
+                .put("title", t.title)
+                .put("subtitle", t.subtitle)
+                .put("triggerEpochMs", t.triggerEpochMs)
+                .put("durationMinutes", t.durationMinutes)
+                .put("taskId", t.taskId)
+                .toString()
+
+        private fun decodeReminderTarget(raw: String): ScheduledReminderTarget? {
+            if (raw.isBlank()) return null
+            return runCatching {
+                val o = JSONObject(raw)
+                ScheduledReminderTarget(
+                    id = o.optString("id"),
+                    kind = runCatching { ReminderKind.valueOf(o.optString("kind")) }.getOrDefault(ReminderKind.SCHEDULE),
+                    title = o.optString("title"),
+                    subtitle = o.optString("subtitle"),
+                    triggerEpochMs = o.optLong("triggerEpochMs"),
+                    durationMinutes = o.optInt("durationMinutes", 25),
+                    taskId = o.optString("taskId")
+                )
+            }.getOrNull()
         }
     }
 }

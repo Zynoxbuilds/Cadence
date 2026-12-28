@@ -36,18 +36,25 @@ class DisciplineAccessibilityService : AccessibilityService() {
         val now = System.currentTimeMillis()
         if (now < lock.emergencyPauseUntilMs) return
 
-        // 1. Strict Focus, Scheduled Block, and Daily Quota app-level checks (window state changes)
+        // 1. Focus Mode, Strict Focus, Scheduled Block, and Daily Quota app-level checks
+        var effectiveLock = lock
+        if (effectiveLock.active && effectiveLock.activeEndEpochMs > 0L && now >= effectiveLock.activeEndEpochMs) {
+            StrictLockBridge.clearExpiredFocusLock()
+            effectiveLock = StrictLockBridge.state.value
+        }
+
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            val blockedByFocus = lock.active && pkg in lock.blockedPackages
-            val blockedBySchedule = lock.scheduledBlockingActive &&
-                (pkg in lock.scheduledBlockPackages || (lock.scheduledBlockPackages.isEmpty() && pkg in lock.blockedPackages))
-            val blockedByQuota = pkg in lock.limitReachedPackages
+            val blockedByFocus = effectiveLock.active && pkg in effectiveLock.blockedPackages
+            val blockedBySchedule = effectiveLock.scheduledBlockingActive &&
+                (pkg in effectiveLock.scheduledBlockPackages || (effectiveLock.scheduledBlockPackages.isEmpty() && pkg in effectiveLock.blockedPackages))
+            val blockedByQuota = pkg in effectiveLock.limitReachedPackages
 
             if (blockedByFocus || blockedBySchedule || blockedByQuota) {
                 val reason = when {
                     blockedByQuota -> "Daily app limit reached"
-                    blockedByFocus -> "Strict focus session active"
-                    else -> lock.scheduledBlockTitle.ifBlank { "Scheduled blocking window" }
+                    blockedByFocus && effectiveLock.strictFocusMode -> "Strict focus session active"
+                    blockedByFocus -> "Focus session active"
+                    else -> effectiveLock.scheduledBlockTitle.ifBlank { "Scheduled blocking window" }
                 }
                 intercept(pkg, reason, pressBackFirst = false)
                 return

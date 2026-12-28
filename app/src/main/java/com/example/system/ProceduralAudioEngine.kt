@@ -3,13 +3,17 @@ package com.example.system
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import com.example.data.AmbientPreset
 import com.example.domain.AmbientMixEngine
 import com.example.domain.AmbientMixState
+import com.example.domain.RitualSoundCue
+import com.example.domain.RitualSoundPack
 import com.example.domain.SensoryAudioMath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.PI
 import kotlin.math.sin
@@ -44,6 +49,10 @@ class ProceduralAudioEngine(private val context: Context) {
     private var customFadeJob: Job? = null
     private var chimeJob: Job? = null
 
+    private val audioManager: AudioManager? =
+        runCatching { context.getSystemService(AudioManager::class.java) }.getOrNull()
+    private val cuePcmCache = ConcurrentHashMap<RitualSoundCue, ShortArray>()
+    private val lastCuePlayedMs = ConcurrentHashMap<RitualSoundCue, Long>()
     private val streamGen = AtomicInteger(0)
 
     @Volatile private var masterGain: Float = 0.55f * HEARING_CEILING
@@ -142,8 +151,80 @@ class ProceduralAudioEngine(private val context: Context) {
         // synthJob detects envelopeTarget == 0f, ramps smoothly down to silence, and releases cleanly.
     }
 
+    /** Returns true when device ringer mode is normal (not silent or vibrate). */
+    private fun isRingerNormal(): Boolean {
+        val manager = audioManager ?: return true
+        return runCatching { manager.ringerMode == AudioManager.RINGER_MODE_NORMAL }.getOrDefault(true)
+    }
+
+    /**
+     * Plays a whisper-soft synthesized ritual or UI micro-cue without interrupting ambient layers.
+     * Cues are cached as normalized PCM arrays and scaled via AudioTrack.setVolume so rapid ticks
+     * stay lightweight and click-free.
+     */
+    fun playCue(
+        cue: RitualSoundCue,
+        volumePercent: Int = RitualSoundPack.DEFAULT_UI_VOLUME_PERCENT,
+        respectRingerMode: Boolean = true
+    ) {
+        if (respectRingerMode && !isRingerNormal()) return
+        val nowMs = SystemClock.elapsedRealtime()
+        val lastMs = lastCuePlayedMs[cue] ?: 0L
+        if (!cue.shouldAllow(lastMs, nowMs)) return
+        lastCuePlayedMs[cue] = nowMs
+
+        val gain = RitualSoundPack.effectiveGain(volumePercent, cue)
+        if (gain <= 0.001f) return
+
+        scope.launch {
+            val pcm = cuePcmCache.getOrPut(cue) {
+                RitualSoundPack.synthesize(cue, sampleRate = SAMPLE_RATE)
+            }
+            val durationMs = ((pcm.size.toLong() * 1000L) / SAMPLE_RATE.toLong()).coerceAtLeast(30L)
+            val usage = if (cue == RitualSoundCue.QUALIFYING_COMPLETE || cue == RitualSoundCue.WARMUP_COMPLETE) {
+                AudioAttributes.USAGE_NOTIFICATION
+            } else {
+                AudioAttributes.USAGE_ASSISTANCE_SONIFICATION
+            }
+            val track = runCatching {
+                AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(usage)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(SAMPLE_RATE)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setBufferSizeInBytes(pcm.size * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC)
+                    .build()
+            }.getOrNull() ?: return@launch
+
+            try {
+                track.write(pcm, 0, pcm.size)
+                runCatching { track.setVolume(gain) }
+                track.play()
+                delay(durationMs + 80L)
+            } catch (_: Throwable) {
+                // Safe cancellation on rapid cues or teardown
+            } finally {
+                runCatching {
+                    track.stop()
+                    track.release()
+                }
+            }
+        }
+    }
+
     /** Plays Cadence's offline warm singing bowl completion chime without interrupting ambience. */
-    fun playCompletionChime(volumePercent: Int = 72) {
+    fun playCompletionChime(volumePercent: Int = 72, respectRingerMode: Boolean = false) {
+        if (respectRingerMode && !isRingerNormal()) return
         chimeJob?.cancel()
         val gain = ((volumePercent.coerceIn(20, 100) / 100f) * 0.78f).coerceIn(0.15f, 0.78f)
         chimeJob = scope.launch {

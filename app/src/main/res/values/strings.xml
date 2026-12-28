@@ -11,6 +11,8 @@
     <string name="willpower_notification_channel_desc">One quiet daily invitation to start a 5-minute Zero-Risk session during your usual dip window.</string>
     <string name="calendar_notification_channel_name">Calendar Focus Blocks</string>
     <string name="calendar_notification_channel_desc">Quiet reminders when a synced calendar Focus Block begins, with a one-tap Shield start.</string>
+    <string name="shield_notification_channel_name">Shield &amp; App Limits</string>
+    <string name="shield_notification_channel_desc">Calm heads-up warnings when nearing or reaching daily app limits and quiet Shield summaries.</string>
     <string name="qs_tile_focus_label">Cadence Focus</string>
     <string name="shortcut_focus_short">25m Focus</string>
     <string name="shortcut_focus_long">Start 25m Focus Session</string>

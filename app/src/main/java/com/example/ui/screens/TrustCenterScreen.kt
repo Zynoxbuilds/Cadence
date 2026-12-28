@@ -38,9 +38,11 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -77,6 +79,7 @@ import com.example.domain.LegalSection
 import com.example.domain.PermissionStatusSnapshot
 import com.example.domain.TrustCenterContent
 import com.example.domain.TrustPermissionKind
+import com.example.domain.UpdateCheckState
 import com.example.system.UsageStatsHelper
 import com.example.ui.components.CadencePillBadge
 import com.example.ui.components.EditorialRow
@@ -134,7 +137,10 @@ fun TrustCenterScreen(
     onClearExport: () -> Unit,
     onDeleteAllStampPhotos: () -> Unit,
     onDeleteAllData: () -> Unit,
-    onNotifyMessage: (String) -> Unit = {}
+    onNotifyMessage: (String) -> Unit = {},
+    onOpenDonationCenter: () -> Unit = {},
+    updateCheckState: UpdateCheckState = UpdateCheckState.Idle,
+    onCheckForUpdates: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
@@ -412,6 +418,62 @@ fun TrustCenterScreen(
                         launchEmailFeedback()
                     },
                     modifier = Modifier.testTag("trust_feedback_row")
+                )
+            }
+        }
+
+        // Independent support & app updates
+        item {
+            val updateSubtitle = when (updateCheckState) {
+                UpdateCheckState.Checking -> "Checking GitHub Releases…"
+                is UpdateCheckState.UpToDate -> "Up to date · v${updateCheckState.currentVersion}"
+                is UpdateCheckState.UpdateAvailable -> "v${updateCheckState.release.displayVersion} ready to download"
+                UpdateCheckState.NotConfigured -> "v${BuildConfig.VERSION_NAME} · link your GitHub repo to enable checks"
+                is UpdateCheckState.Error -> updateCheckState.message
+                UpdateCheckState.Idle -> "Current version v${BuildConfig.VERSION_NAME} · check GitHub Releases"
+            }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SectionHeader(title = "Support & updates")
+                EditorialRow(
+                    title = "Support Cadence",
+                    subtitle = "100% optional UPI tip · helps keep Cadence ad-free",
+                    leading = {
+                        Icon(
+                            imageVector = Icons.Outlined.FavoriteBorder,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    trailing = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenDonationCenter()
+                    },
+                    modifier = Modifier.testTag("trust_support_cadence_row")
+                )
+                EditorialRow(
+                    title = "Check for updates",
+                    subtitle = updateSubtitle,
+                    leading = {
+                        Icon(
+                            imageVector = Icons.Outlined.SystemUpdate,
+                            contentDescription = null,
+                            tint = if (updateCheckState is UpdateCheckState.UpdateAvailable) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    trailing = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    showDivider = false,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onCheckForUpdates()
+                    },
+                    modifier = Modifier.testTag("trust_check_updates_row")
                 )
             }
         }

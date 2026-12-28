@@ -30,14 +30,25 @@ import com.example.data.UiState
 import com.example.data.UserProfile
 import com.example.data.XpEvent
 import com.example.data.friendlyFirestoreMessage
+import com.example.BuildConfig
+import com.example.domain.AlertActionType
+import com.example.domain.AlertRecord
+import com.example.domain.AppReleaseInfo
+import com.example.domain.AppUpdateEngine
 import com.example.domain.BotanicalStage
+import com.example.domain.DisciplineRuleEngine
 import com.example.domain.GamificationEngine
 import com.example.domain.MilestoneMetrics
+import com.example.domain.NotificationCategory
+import com.example.domain.NotificationPolicyEngine
+import com.example.domain.NotificationPreferences
 import com.example.domain.ProposedSlot
 import com.example.domain.QuietMilestone
 import com.example.domain.QuietMilestoneEngine
 import com.example.domain.SmartSchedulerEngine
+import com.example.domain.UpdateCheckState
 import com.example.system.CadenceFocusWidgetProvider
+import com.example.system.CadenceNotificationCenter
 import com.example.system.FocusTimerService
 import com.example.system.LaunchableAppEntry
 import com.example.system.StrictLockBridge
@@ -151,6 +162,11 @@ class CadenceViewModel(
     val blockedPackages: StateFlow<Set<String>> = localPrefs.blockedPackagesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptySet())
 
+    val blockAppsDuringFocus: StateFlow<Boolean> = localPrefs.blockAppsDuringFocusFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), true)
+
+    private var activeRulePackages: Set<String> = emptySet()
+
     val distractionLimitMinutes: StateFlow<Int> = localPrefs.distractionLimitMinutesFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 60)
 
@@ -159,6 +175,15 @@ class CadenceViewModel(
 
     val usageDisclosed: StateFlow<Boolean> = localPrefs.usageDisclosedFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), false)
+
+    val notificationPrefs: StateFlow<NotificationPreferences> = localPrefs.notificationPrefsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), NotificationPreferences())
+
+    val alertHistory: StateFlow<List<AlertRecord>> = localPrefs.alertHistoryFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    private val _pendingNotifRoute = MutableStateFlow<String?>(null)
+    val pendingNotifRoute: StateFlow<String?> = _pendingNotifRoute.asStateFlow()
 
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
@@ -174,6 +199,14 @@ class CadenceViewModel(
 
     private val _pendingMilestone = MutableStateFlow<QuietMilestone?>(null)
     val pendingMilestone: StateFlow<QuietMilestone?> = _pendingMilestone.asStateFlow()
+
+    private val _updateCheckState = MutableStateFlow<UpdateCheckState>(UpdateCheckState.Idle)
+    val updateCheckState: StateFlow<UpdateCheckState> = _updateCheckState.asStateFlow()
+
+    private val _pendingUpdateRelease = MutableStateFlow<AppReleaseInfo?>(null)
+    val pendingUpdateRelease: StateFlow<AppReleaseInfo?> = _pendingUpdateRelease.asStateFlow()
+
+    private var autoUpdateCheckStarted = false
 
     private val _proposedSchedule = MutableStateFlow<List<ProposedSlot>>(emptyList())
     val proposedSchedule: StateFlow<List<ProposedSlot>> = _proposedSchedule.asStateFlow()
@@ -252,6 +285,67 @@ class CadenceViewModel(
 
     fun dismissPendingMilestone() {
         _pendingMilestone.value = null
+    }
+
+    fun checkForUpdatesIfDue() {
+        if (autoUpdateCheckStarted) return
+        autoUpdateCheckStarted = true
+        if (!AppUpdateEngine.isConfiguredRepo(AppUpdateEngine.DEFAULT_GITHUB_REPO)) return
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val lastCheck = localPrefs.lastUpdateCheckEpochFlow.first()
+            if (!AppUpdateEngine.shouldAutoCheck(lastCheck, now)) return@launch
+            val result = AppUpdateEngine.fetchLatestRelease(currentVersion = BuildConfig.VERSION_NAME)
+            _updateCheckState.value = result
+            if (result is UpdateCheckState.UpToDate || result is UpdateCheckState.UpdateAvailable) {
+                localPrefs.setLastUpdateCheckEpoch(now)
+            }
+            if (result is UpdateCheckState.UpdateAvailable) {
+                val dismissed = localPrefs.dismissedUpdateVersionFlow.first()
+                if (AppUpdateEngine.shouldPromptUser(result.release, dismissed)) {
+                    _pendingUpdateRelease.value = result.release
+                }
+            }
+        }
+    }
+
+    fun checkForUpdatesManual() {
+        val current = _updateCheckState.value
+        if (current is UpdateCheckState.UpdateAvailable) {
+            _pendingUpdateRelease.value = current.release
+            return
+        }
+        if (current is UpdateCheckState.Checking) return
+        viewModelScope.launch {
+            _updateCheckState.value = UpdateCheckState.Checking
+            val result = AppUpdateEngine.fetchLatestRelease(currentVersion = BuildConfig.VERSION_NAME)
+            _updateCheckState.value = result
+            when (result) {
+                is UpdateCheckState.UpdateAvailable -> {
+                    localPrefs.setLastUpdateCheckEpoch(System.currentTimeMillis())
+                    _pendingUpdateRelease.value = result.release
+                }
+                is UpdateCheckState.UpToDate -> {
+                    localPrefs.setLastUpdateCheckEpoch(System.currentTimeMillis())
+                    _snackbarMessage.value = "You're on the latest version (v${result.currentVersion})."
+                }
+                is UpdateCheckState.NotConfigured -> {
+                    _snackbarMessage.value = "Add your GitHub repo link in AppUpdateEngine to enable live checks."
+                }
+                is UpdateCheckState.Error -> {
+                    _snackbarMessage.value = result.message
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    fun dismissPendingUpdateLater() {
+        val release = _pendingUpdateRelease.value ?: return
+        _pendingUpdateRelease.value = null
+        viewModelScope.launch {
+            localPrefs.setDismissedUpdateVersion(release.tagName)
+        }
     }
 
     fun seedHistoricalMilestonesIfNeeded(sessions: List<FocusSession>, streakDays: Int) {
@@ -408,7 +502,48 @@ class CadenceViewModel(
                     _snackbarMessage.value = "Started 25m Focus session"
                 }
             }
+            CadenceNotificationCenter.ACTION_NOTIF_START_BREAK -> {
+                if (!_timerState.value.running) {
+                    configureTimerDraft(
+                        plannedMinutes = _timerState.value.breakMinutes.coerceIn(3, 30),
+                        breakMinutes = _timerState.value.breakMinutes,
+                        phase = "SHORT_BREAK",
+                        timerMode = FocusTimerMode.COUNTDOWN
+                    )
+                    startFocusTimer(strictCommitted = false)
+                    _snackbarMessage.value = "Started quiet break"
+                }
+                _pendingNotifRoute.value = "FOCUS"
+            }
+            CadenceNotificationCenter.ACTION_NOTIF_SAVE_STAMP -> {
+                _pendingNotifRoute.value = "FOCUS"
+            }
+            CadenceNotificationCenter.ACTION_NOTIF_OPEN_SHIELD -> {
+                _pendingNotifRoute.value = "SHIELD"
+            }
+            CadenceNotificationCenter.ACTION_NOTIF_OPEN_PLANNER -> {
+                _pendingNotifRoute.value = "PLAN"
+            }
+            CadenceNotificationCenter.ACTION_NOTIF_START_TASK_FOCUS -> {
+                if (!_timerState.value.running) {
+                    configureTimerDraft(
+                        plannedMinutes = _timerState.value.plannedMinutes.coerceIn(5, 180),
+                        breakMinutes = _timerState.value.breakMinutes,
+                        phase = "FOCUS",
+                        timerMode = FocusTimerMode.COUNTDOWN
+                    )
+                    startFocusTimer(strictCommitted = false)
+                }
+                _pendingNotifRoute.value = "FOCUS"
+            }
+            FocusTimerService.ACTION_OPEN_FOCUS -> {
+                _pendingNotifRoute.value = "FOCUS"
+            }
         }
+    }
+
+    fun consumeNotifRoute() {
+        _pendingNotifRoute.value = null
     }
 
     fun setZeroRiskMode(enabled: Boolean) {
@@ -494,15 +629,218 @@ class CadenceViewModel(
     }
 
     fun previewWillpowerNudge(windowLabel: String) {
-        val posted = WillpowerNudgeScheduler.postQuietDipNotification(
-            context = appContext,
-            windowLabel = windowLabel,
-            isPreview = true
-        )
-        _snackbarMessage.value = if (posted) {
-            "Preview nudge sent — tap it to launch a 5m Zero-Risk start"
-        } else {
-            "Allow notifications to preview quiet nudges"
+        viewModelScope.launch {
+            val posted = CadenceNotificationCenter.postAlert(
+                context = appContext,
+                category = NotificationCategory.STREAK_WILLPOWER,
+                title = "Energy dipping? Preview nudge",
+                body = if (windowLabel.isNotBlank()) {
+                    "Around $windowLabel, momentum gets harder. Tap to start a 5-min Zero-Risk block — exit anytime."
+                } else {
+                    "Tap to start a 5-min Zero-Risk block. Stop anytime and keep your streak safe."
+                },
+                notificationId = 4201,
+                primaryAction = AlertActionType.START_ZERO_RISK_5,
+                secondaryAction = AlertActionType.SNOOZE_15,
+                targetTitle = "5-min starter",
+                durationMinutes = 5,
+                bypassQuietAndCap = true,
+                countsTowardCap = false,
+                silent = false,
+                isTestPreview = true
+            )
+            _snackbarMessage.value = if (posted == com.example.domain.DeliveryDecision.ALLOW &&
+                CadenceNotificationCenter.hasNotificationPermission(appContext)
+            ) {
+                "Preview nudge sent — tap it to launch a 5m Zero-Risk start"
+            } else {
+                "Saved to Alert Center · enable notifications to see banners"
+            }
+        }
+    }
+
+    fun setNotificationMasterEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            localPrefs.setNotificationMasterEnabled(enabled)
+            if (!enabled) {
+                CadenceNotificationCenter.cancelTaskOrScheduleReminder(appContext)
+                CadenceNotificationCenter.cancelDailyStreakCheck(appContext)
+            } else {
+                val p = localPrefs.notificationPrefsFlow.first()
+                if (p.streakWillpowerEnabled) {
+                    CadenceNotificationCenter.scheduleDailyStreakCheck(appContext)
+                }
+                if (p.tasksSchedulesEnabled) {
+                    localPrefs.cachedNextReminderFlow.first()?.let {
+                        if (it.triggerEpochMs > System.currentTimeMillis() + 30_000L) {
+                            CadenceNotificationCenter.scheduleNextTaskOrScheduleReminder(appContext, it)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun setNotificationCategoryEnabled(category: NotificationCategory, enabled: Boolean) {
+        viewModelScope.launch {
+            localPrefs.setNotificationCategoryEnabled(category, enabled)
+            when (category) {
+                NotificationCategory.TASKS_SCHEDULES -> {
+                    if (enabled) {
+                        localPrefs.cachedNextReminderFlow.first()?.let {
+                            if (it.triggerEpochMs > System.currentTimeMillis() + 30_000L) {
+                                CadenceNotificationCenter.scheduleNextTaskOrScheduleReminder(appContext, it)
+                            }
+                        }
+                    } else {
+                        CadenceNotificationCenter.cancelTaskOrScheduleReminder(appContext)
+                    }
+                }
+                NotificationCategory.STREAK_WILLPOWER -> {
+                    if (enabled) CadenceNotificationCenter.scheduleDailyStreakCheck(appContext)
+                    else CadenceNotificationCenter.cancelDailyStreakCheck(appContext)
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    fun setQuietHours(enabled: Boolean, startMinutes: Int, endMinutes: Int) {
+        viewModelScope.launch {
+            localPrefs.setQuietHours(enabled, startMinutes, endMinutes)
+        }
+    }
+
+    fun setNotificationDailyCap(cap: Int) {
+        viewModelScope.launch {
+            localPrefs.setNotificationDailyCap(cap)
+        }
+    }
+
+    fun sendTestNotification() {
+        viewModelScope.launch {
+            val hasPerm = CadenceNotificationCenter.postTestPreview(appContext)
+            _snackbarMessage.value = if (hasPerm) {
+                "Test alert sent — check your shade or Alert Center"
+            } else {
+                "Saved to Alert Center · grant notification permission for OS banners"
+            }
+        }
+    }
+
+    fun markAlertRead(id: String) {
+        viewModelScope.launch { localPrefs.markAlertRead(id) }
+    }
+
+    fun markAllAlertsRead() {
+        viewModelScope.launch { localPrefs.markAllAlertsRead() }
+    }
+
+    fun clearAlertHistory() {
+        viewModelScope.launch {
+            localPrefs.clearAlertHistory()
+            _snackbarMessage.value = "Alert history cleared"
+        }
+    }
+
+    fun performAlertAction(alert: AlertRecord) {
+        viewModelScope.launch {
+            localPrefs.markAlertRead(alert.id)
+            when (alert.primaryAction) {
+                AlertActionType.START_ZERO_RISK_5 -> {
+                    if (!_timerState.value.running) {
+                        startZeroRiskStarter(WillpowerDipEngine.STARTER_MINUTES)
+                    }
+                    _pendingNotifRoute.value = "FOCUS"
+                }
+                AlertActionType.START_FOCUS_25 -> {
+                    if (!_timerState.value.running) {
+                        configureTimerDraft(
+                            plannedMinutes = alert.durationMinutes.coerceIn(5, 180),
+                            breakMinutes = _timerState.value.breakMinutes,
+                            phase = "FOCUS",
+                            taskId = alert.targetId,
+                            taskTitle = alert.targetTitle,
+                            timerMode = FocusTimerMode.COUNTDOWN
+                        )
+                        startFocusTimer(strictCommitted = false)
+                    }
+                    _pendingNotifRoute.value = "FOCUS"
+                }
+                AlertActionType.START_BREAK -> handleNotificationAction(CadenceNotificationCenter.ACTION_NOTIF_START_BREAK)
+                AlertActionType.SAVE_STAMP, AlertActionType.OPEN_FOCUS -> _pendingNotifRoute.value = "FOCUS"
+                AlertActionType.OPEN_SHIELD -> _pendingNotifRoute.value = "SHIELD"
+                AlertActionType.OPEN_PLANNER, AlertActionType.MARK_TASK_DONE -> _pendingNotifRoute.value = "PLAN"
+                AlertActionType.SNOOZE_15 -> {
+                    CadenceNotificationCenter.scheduleSnoozeReminder(
+                        context = appContext,
+                        title = alert.targetTitle.ifBlank { alert.title },
+                        durationMinutes = alert.durationMinutes,
+                        taskId = alert.targetId
+                    )
+                    _snackbarMessage.value = "Snoozed for 15 minutes"
+                }
+                AlertActionType.NONE -> Unit
+            }
+        }
+    }
+
+    fun syncNotificationTriggers(
+        tasks: List<StudyTask>,
+        schedules: List<com.example.data.StudySchedule>,
+        blocklists: List<com.example.data.AppBlocklist>,
+        usageSnapshot: UsageSnapshot,
+        currentStreakDays: Int,
+        todayFocusedMinutes: Int
+    ) {
+        viewModelScope.launch {
+            val todayKey = DateUtils.todayKey()
+            val isoDay = DateUtils.todayIsoDayOfWeek().toInt()
+            val nowMs = System.currentTimeMillis()
+            val prefs = localPrefs.notificationPrefsFlow.first()
+
+            localPrefs.saveCachedStreakSnapshot(currentStreakDays, todayFocusedMinutes, todayKey)
+
+            val nextTarget = NotificationPolicyEngine.nextTaskOrScheduleReminder(
+                tasks = tasks,
+                schedules = schedules,
+                nowEpochMs = nowMs,
+                todayKey = todayKey,
+                todayIsoDayOfWeek = isoDay
+            )
+            localPrefs.saveCachedNextReminder(nextTarget)
+            if (prefs.masterEnabled && prefs.tasksSchedulesEnabled) {
+                CadenceNotificationCenter.scheduleNextTaskOrScheduleReminder(appContext, nextTarget)
+            } else {
+                CadenceNotificationCenter.cancelTaskOrScheduleReminder(appContext)
+            }
+
+            if (prefs.masterEnabled && prefs.streakWillpowerEnabled) {
+                CadenceNotificationCenter.scheduleDailyStreakCheck(appContext)
+            } else {
+                CadenceNotificationCenter.cancelDailyStreakCheck(appContext)
+            }
+
+            // Evaluate 80% & 100% daily app limit warnings once per app group per tier per day
+            if (prefs.masterEnabled && prefs.shieldLimitsEnabled && usageSnapshot.permissionGranted) {
+                val usageMap = usageSnapshot.entries.associate { it.packageName to it.minutesToday }
+                val todayKeys = NotificationPolicyEngine.effectiveDedupKeys(prefs, todayKey)
+                val quotaAlerts = NotificationPolicyEngine.evaluateAppQuotaWarnings(
+                    blocklists = blocklists,
+                    usageMinutesByPkg = usageMap,
+                    todayKey = todayKey,
+                    existingDedupKeys = todayKeys
+                )
+                quotaAlerts.forEach { qa ->
+                    CadenceNotificationCenter.postAppQuotaAlert(
+                        context = appContext,
+                        blocklistId = qa.blocklistId,
+                        title = qa.title,
+                        body = qa.body,
+                        dedupKey = qa.dedupKey
+                    )
+                }
+            }
         }
     }
 
@@ -1169,14 +1507,30 @@ class CadenceViewModel(
         }
     }
 
-    private fun syncStrictLock(state: LocalFocusTimerState, active: Boolean) {
-        val shouldLock = active &&
-            state.phase == "FOCUS" &&
-            state.disciplineMode == DisciplineMode.STRICT.name
+    private fun syncStrictLock(
+        state: LocalFocusTimerState,
+        active: Boolean,
+        autoBlockOverride: Boolean = blockAppsDuringFocus.value,
+        selectedOverride: Set<String> = blockedPackages.value
+    ) {
+        val strictMode = state.disciplineMode == DisciplineMode.STRICT.name
+        val isStopwatch = state.timerMode == FocusTimerMode.STOPWATCH.name
+        val shouldLock = DisciplineRuleEngine.shouldBlockDuringFocus(
+            running = active && state.running,
+            paused = state.paused,
+            phase = state.phase,
+            autoBlockDuringFocus = autoBlockOverride,
+            strictMode = strictMode,
+            isStopwatch = isStopwatch,
+            activeEndEpochMs = state.endEpochMs,
+            nowEpochMs = System.currentTimeMillis()
+        )
+        val mergedPackages = selectedOverride + activeRulePackages
         StrictLockBridge.updateLock(
             active = shouldLock,
-            blockedPackages = blockedPackages.value,
-            activeEndEpochMs = if (shouldLock) state.endEpochMs else 0L
+            blockedPackages = mergedPackages,
+            activeEndEpochMs = if (shouldLock) state.endEpochMs else 0L,
+            strictFocusMode = shouldLock && strictMode
         )
     }
 
@@ -1199,6 +1553,7 @@ class CadenceViewModel(
     fun refreshSystemPermissionsAndUsage() {
         viewModelScope.launch {
             val blocked = localPrefs.blockedPackagesFlow.first()
+            val autoBlock = localPrefs.blockAppsDuringFocusFlow.first()
             val guards = localPrefs.enabledFeedGuardsFlow.first()
             val disclosed = localPrefs.shortsGuardDisclosedFlow.first()
             val multiWindow = localPrefs.strictBlockMultiWindowFlow.first()
@@ -1210,12 +1565,26 @@ class CadenceViewModel(
                 UsageStatsHelper.queryUsageForPeriod(appContext, blocked, _usagePeriod.value)
             }
             _accessibilityEnabled.value = UsageStatsHelper.isAccessibilityServiceEnabled(appContext)
+            val currentTimer = _timerState.value
+            val strictMode = currentTimer.disciplineMode == DisciplineMode.STRICT.name
+            val shouldLock = DisciplineRuleEngine.shouldBlockDuringFocus(
+                running = currentTimer.running,
+                paused = currentTimer.paused,
+                phase = currentTimer.phase,
+                autoBlockDuringFocus = autoBlock,
+                strictMode = strictMode,
+                isStopwatch = currentTimer.timerMode == FocusTimerMode.STOPWATCH.name,
+                activeEndEpochMs = currentTimer.endEpochMs,
+                nowEpochMs = System.currentTimeMillis()
+            )
             StrictLockBridge.updateLock(
-                active = StrictLockBridge.state.value.active,
-                blockedPackages = blocked,
+                active = shouldLock,
+                blockedPackages = blocked + activeRulePackages,
+                activeEndEpochMs = if (shouldLock) currentTimer.endEpochMs else 0L,
                 enabledFeedGuards = guards,
                 feedGuardDisclosureAccepted = disclosed,
-                strictBlockMultiWindow = multiWindow
+                strictBlockMultiWindow = multiWindow,
+                strictFocusMode = shouldLock && strictMode
             )
             refreshWidgetSnapshot(0)
             if (_launchableApps.value.isEmpty()) {
@@ -1238,12 +1607,36 @@ class CadenceViewModel(
         viewModelScope.launch {
             localPrefs.toggleBlockedPackage(pkg)
             val updated = localPrefs.blockedPackagesFlow.first()
-            StrictLockBridge.updateLock(
-                active = StrictLockBridge.state.value.active,
-                blockedPackages = updated
+            syncStrictLock(
+                state = _timerState.value,
+                active = _timerState.value.running && !_timerState.value.paused,
+                selectedOverride = updated
             )
             refreshSystemPermissionsAndUsage()
         }
+    }
+
+    fun setBlockAppsDuringFocus(enabled: Boolean) {
+        viewModelScope.launch {
+            localPrefs.setBlockAppsDuringFocus(enabled)
+            syncStrictLock(
+                state = _timerState.value,
+                active = _timerState.value.running && !_timerState.value.paused,
+                autoBlockOverride = enabled
+            )
+            _snackbarMessage.value = if (enabled) {
+                "Selected apps will lock automatically during Focus sessions"
+            } else {
+                "Auto-blocking during Focus turned off (Strict mode still locks)"
+            }
+        }
+    }
+
+    fun syncFocusBlockedRules(rulePackages: Set<String>) {
+        if (activeRulePackages == rulePackages) return
+        activeRulePackages = rulePackages
+        val cur = _timerState.value
+        syncStrictLock(cur, cur.running && !cur.paused)
     }
 
     fun setDistractionLimit(minutes: Int) {

@@ -106,6 +106,11 @@
             android:name=".system.CalendarBlockReceiver"
             android:exported="false" />
 
+        <!-- Inexact Task, Schedule, Streak-Protection & Snooze reminder receiver -->
+        <receiver
+            android:name=".system.CadenceReminderReceiver"
+            android:exported="false" />
+
         <!-- Home-screen Focus & Streak Study Widget -->
         <receiver
             android:name=".system.CadenceFocusWidgetProvider"

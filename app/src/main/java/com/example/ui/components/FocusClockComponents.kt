@@ -223,6 +223,7 @@ fun InteractiveFocusDial(
     accentColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val haptic = LocalHapticFeedback.current
+    val playCue = com.example.ui.theme.LocalRitualSoundPlayer.current
     var lastHapticMin by remember { mutableIntStateOf(minutes) }
     val trackColor = MaterialTheme.colorScheme.outlineVariant
     val onBg = MaterialTheme.colorScheme.onBackground
@@ -244,6 +245,7 @@ fun InteractiveFocusDial(
                     val next = DialMath.angleToMinutes(angle, maxMinutes)
                     if (next != minutes) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        playCue(com.example.domain.RitualSoundCue.DIAL_TICK)
                         lastHapticMin = next
                         onMinutesChange(next)
                     }
@@ -258,6 +260,7 @@ fun InteractiveFocusDial(
                     val next = DialMath.angleToMinutes(angle, maxMinutes)
                     if (next != lastHapticMin) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        playCue(com.example.domain.RitualSoundCue.DIAL_TICK)
                         lastHapticMin = next
                         onMinutesChange(next)
                     }
@@ -348,6 +351,7 @@ fun MinuteWheelPicker(
 ) {
     val values = DialMath.WHEEL_MINUTES
     val haptic = LocalHapticFeedback.current
+    val playCue = com.example.ui.theme.LocalRitualSoundPlayer.current
     val initialIndex = remember(minutes) {
         values.indices.minByOrNull { kotlin.math.abs(values[it] - minutes) } ?: 6
     }
@@ -371,6 +375,7 @@ fun MinuteWheelPicker(
                 val v = values.getOrNull(idx) ?: return@collect
                 if (v != minutes) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    playCue(com.example.domain.RitualSoundCue.DIAL_TICK)
                     onMinutesChange(v)
                 }
             }

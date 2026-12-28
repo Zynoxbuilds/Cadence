@@ -33,14 +33,19 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,9 +72,13 @@ import com.example.system.CadenceFocusTileService
 import com.example.system.UsageStatsHelper
 import com.example.ui.components.EditorialRow
 import com.example.ui.components.EditorialRule
+import com.example.BuildConfig
+import com.example.domain.RitualSoundPack
+import com.example.domain.UpdateCheckState
 import com.example.domain.WillpowerDipInsight
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.WillpowerSettingsSection
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -114,7 +123,17 @@ fun ProfileSettingsScreen(
     onToggleZeroRiskDefault: (Boolean) -> Unit = {},
     onPreviewWillpowerNudge: () -> Unit = {},
     onOpenTrustCenter: () -> Unit = {},
-    onQuickAccessMessage: (String) -> Unit = {}
+    onQuickAccessMessage: (String) -> Unit = {},
+    onOpenDonationCenter: () -> Unit = {},
+    updateCheckState: UpdateCheckState = UpdateCheckState.Idle,
+    onCheckForUpdates: () -> Unit = {},
+    uiSoundsEnabled: Boolean = true,
+    uiSoundsVolume: Int = RitualSoundPack.DEFAULT_UI_VOLUME_PERCENT,
+    onToggleUiSounds: (Boolean) -> Unit = {},
+    onUiSoundsVolumeChange: (Int) -> Unit = {},
+    onPreviewUiSounds: () -> Unit = {},
+    notificationSummary: String = "Calm alerts & quiet hours",
+    onOpenNotifications: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
@@ -210,6 +229,94 @@ fun ProfileSettingsScreen(
                     }
                 }
             }
+        }
+
+        // Ritual & UI sounds
+        item {
+            SectionHeader(title = "Ritual & UI sounds")
+            EditorialRow(
+                title = "Gentle sound cues",
+                subtitle = if (uiSoundsEnabled) {
+                    "Auto-mutes in Silent & Vibrate mode"
+                } else {
+                    "All focus, milestone, and dial cues muted"
+                },
+                leading = {
+                    Icon(
+                        imageVector = Icons.Outlined.VolumeUp,
+                        contentDescription = null,
+                        tint = if (uiSoundsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                trailing = {
+                    Switch(
+                        checked = uiSoundsEnabled,
+                        onCheckedChange = onToggleUiSounds,
+                        modifier = Modifier.testTag("settings_ui_sounds_toggle")
+                    )
+                },
+                showDivider = false
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Cue volume · ${uiSoundsVolume}%",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (uiSoundsEnabled) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(
+                        onClick = onPreviewUiSounds,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("settings_ui_sounds_preview_button")
+                    ) {
+                        Text("Preview")
+                    }
+                }
+                Slider(
+                    value = uiSoundsVolume.toFloat(),
+                    onValueChange = { onUiSoundsVolumeChange(it.roundToInt()) },
+                    valueRange = RitualSoundPack.MIN_UI_VOLUME_PERCENT.toFloat()..RitualSoundPack.MAX_UI_VOLUME_PERCENT.toFloat(),
+                    enabled = uiSoundsEnabled,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_ui_sounds_volume_slider")
+                )
+            }
+            EditorialRow(
+                title = "Notifications",
+                subtitle = notificationSummary,
+                leading = {
+                    Icon(
+                        imageVector = Icons.Outlined.NotificationsNone,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                trailing = {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                showDivider = false,
+                onClick = onOpenNotifications,
+                modifier = Modifier.testTag("settings_notifications_row")
+            )
+            EditorialRule()
         }
 
         // Activity Categories Manager
@@ -354,6 +461,68 @@ fun ProfileSettingsScreen(
                 showDivider = false,
                 onClick = onOpenTrustCenter,
                 modifier = Modifier.testTag("settings_trust_center_row")
+            )
+        }
+
+        // Indie Support & Direct Updates
+        item {
+            val updateSubtitle = when (updateCheckState) {
+                UpdateCheckState.Checking -> "Checking GitHub Releases…"
+                is UpdateCheckState.UpToDate -> "Up to date · v${updateCheckState.currentVersion}"
+                is UpdateCheckState.UpdateAvailable -> "v${updateCheckState.release.displayVersion} ready to download"
+                UpdateCheckState.NotConfigured -> "v${BuildConfig.VERSION_NAME} · link your GitHub repo to enable checks"
+                is UpdateCheckState.Error -> updateCheckState.message
+                UpdateCheckState.Idle -> "Current version v${BuildConfig.VERSION_NAME} · check GitHub Releases"
+            }
+            SectionHeader(title = "Support & updates")
+            EditorialRow(
+                title = "Support Cadence",
+                subtitle = "Optional UPI tip · help fund the $25 Google Play launch",
+                leading = {
+                    Icon(
+                        imageVector = Icons.Outlined.FavoriteBorder,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                trailing = {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                onClick = onOpenDonationCenter,
+                modifier = Modifier.testTag("settings_support_cadence_row")
+            )
+            EditorialRow(
+                title = "Check for updates",
+                subtitle = updateSubtitle,
+                leading = {
+                    Icon(
+                        imageVector = Icons.Outlined.SystemUpdate,
+                        contentDescription = null,
+                        tint = if (updateCheckState is UpdateCheckState.UpdateAvailable) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                trailing = {
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                showDivider = false,
+                onClick = onCheckForUpdates,
+                modifier = Modifier.testTag("settings_check_updates_row")
             )
         }
 

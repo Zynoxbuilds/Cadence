@@ -71,8 +71,10 @@ import com.example.data.SessionStampStore
 import com.example.data.StampAspectFormat
 import com.example.domain.MilestoneAccent
 import com.example.domain.QuietMilestone
+import com.example.domain.RitualSoundCue
 import com.example.ui.theme.ChronoNumberStyle
 import com.example.ui.theme.LocalReducedMotion
+import com.example.ui.theme.LocalRitualSoundPlayer
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
@@ -94,6 +96,7 @@ fun QuietMilestoneSheet(
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val reduced = LocalReducedMotion.current
+    val playCue = LocalRitualSoundPlayer.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var selectedFormat by remember(milestone.id) { mutableStateOf(StampAspectFormat.STORY_9_16) }
@@ -102,6 +105,7 @@ fun QuietMilestoneSheet(
     val dateLabel = remember { DateUtils.formatStampDate(DateUtils.todayKey()) }
 
     LaunchedEffect(milestone.id) {
+        playCue(RitualSoundCue.MILESTONE_BLOOM)
         if (!reduced) {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             revealed = true

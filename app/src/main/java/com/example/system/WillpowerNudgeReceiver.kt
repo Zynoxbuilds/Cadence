@@ -47,12 +47,20 @@ class WillpowerNudgeReceiver : BroadcastReceiver() {
                     )
                     if (shouldSend) {
                         val windowLabel = WillpowerDipEngine.formatWindowLabel(targetHour, (targetHour + 2) % 24)
-                        val posted = WillpowerNudgeScheduler.postQuietDipNotification(
+                        val body = "Around $windowLabel, momentum gets harder. Tap to start a 5-min Zero-Risk block — exit anytime and keep your streak."
+                        val decision = CadenceNotificationCenter.postAlert(
                             context = appContext,
-                            windowLabel = windowLabel,
-                            isPreview = false
+                            category = com.example.domain.NotificationCategory.STREAK_WILLPOWER,
+                            title = "Energy dipping? Try 5 calm minutes",
+                            body = body,
+                            notificationId = 4201,
+                            primaryAction = com.example.domain.AlertActionType.START_ZERO_RISK_5,
+                            secondaryAction = com.example.domain.AlertActionType.SNOOZE_15,
+                            targetTitle = "5-min starter",
+                            durationMinutes = 5,
+                            dedupKey = "willpower_$todayKey"
                         )
-                        if (posted) {
+                        if (decision == com.example.domain.DeliveryDecision.ALLOW) {
                             prefs.setLastWillpowerNudgeDate(todayKey)
                         }
                     }

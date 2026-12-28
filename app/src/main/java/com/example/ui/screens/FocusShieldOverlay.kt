@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.domain.RitualSoundCue
 import com.example.domain.UrgesResistedSummary
 import com.example.ui.components.AppIconImage
 import com.example.ui.components.AtmosphericBackdrop
@@ -68,6 +69,7 @@ import com.example.ui.components.EditorialPrimaryButton
 import com.example.ui.components.EditorialRule
 import com.example.ui.theme.ChronoNumberStyle
 import com.example.ui.theme.LocalReducedMotion
+import com.example.ui.theme.LocalRitualSoundPlayer
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
@@ -95,11 +97,16 @@ fun FocusShieldOverlay(
     onEmergencyPause: () -> Unit
 ) {
     val reducedMotion = LocalReducedMotion.current
+    val playCue = LocalRitualSoundPlayer.current
     val haptics = LocalHapticFeedback.current
     val breathProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val unlockRipple = remember { Animatable(if (reducedMotion) 1f else 0f) }
     var phase by remember { mutableStateOf(if (reducedMotion) UrgeBreathPhase.UNLOCKED else UrgeBreathPhase.INHALE) }
     var exhaledTickSent by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        playCue(RitualSoundCue.SHIELD_INTERCEPT)
+    }
 
     LaunchedEffect(reducedMotion) {
         if (reducedMotion) {

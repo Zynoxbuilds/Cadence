@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cadence — Calm Focus, Gentle Discipline</title>
+  <meta name="description" content="Download Cadence for Android: a calm focus timer, botanical progress garden, gentle distraction shield, and transparent Trust Center. Zero ads, built independently.">
+  <meta name="theme-color" content="#2D6A52">
+  <link rel="icon" type="image/jpeg" href="assets/cadence-icon.jpg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Scroll reading progress hairline -->
+  <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
+
+  <!-- Ambient floating botanical pollen canvas -->
+  <canvas class="pollen-canvas" id="pollenCanvas" aria-hidden="true"></canvas>
+
+  <!-- Sticky Navigation -->
+  <header class="site-header" id="siteHeader">
+    <nav class="container nav-inner" aria-label="Primary navigation">
+      <a href="#top" class="brand">
+        <img src="assets/cadence-icon.jpg" alt="Cadence app icon" class="brand-icon" width="34" height="34">
+        <span class="brand-name">Cadence</span>
+      </a>
+
+      <div class="nav-links" id="navLinks">
+        <a href="#features">Features</a>
+        <a href="#install">Download</a>
+        <a href="#trust">Trust</a>
+        <a href="#support">Support</a>
+      </div>
+
+      <div class="nav-actions">
+        <button type="button" class="theme-toggle" id="themeToggle" aria-label="Switch between Daylight and Focus Room theme" title="Toggle Daylight / Focus Room">
+          <span class="toggle-dot" aria-hidden="true"></span>
+          <span id="themeToggleLabel">Focus Room</span>
+        </button>
+        <a href="#install" class="btn btn-primary btn-sm nav-cta">Download APK</a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-aura" aria-hidden="true">
+        <img src="assets/hero-waves.jpg" alt="" class="hero-waves-img">
+        <div class="hero-aura-gradient"></div>
+      </div>
+
+      <div class="container hero-grid">
+        <div class="hero-copy reveal">
+          <div class="eyebrow-pill">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span id="heroVersionBadge">Android APK · v1.0 · Zero Ads</span>
+          </div>
+
+          <h1 class="hero-title">
+            Calm focus.<br>
+            <em>Living</em> progress.
+          </h1>
+
+          <p class="hero-subtitle">
+            An unhurried Android focus studio that pairs a breathing timer, layered ambient soundscapes, a gentle distraction shield, and a botanical garden that grows with real effort.
+          </p>
+
+          <div class="hero-cta-row">
+            <a href="#install" class="btn btn-primary btn-lg" id="heroDownloadBtn">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+              </svg>
+              <span id="heroDownloadLabel">Download for Android</span>
+            </a>
+            <a href="#support" class="btn btn-ghost btn-lg">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+              </svg>
+              <span>Support Indie Launch</span>
+            </a>
+          </div>
+
+          <div class="hero-meta mono">
+            <span>Android 7.0+</span>
+            <span aria-hidden="true">·</span>
+            <span id="heroSizeMeta">Signed Release APK</span>
+            <span aria-hidden="true">·</span>
+            <span>No Play Store needed</span>
+          </div>
+        </div>
+
+        <!-- Interactive Live Focus Timer Orb Demo -->
+        <div class="hero-demo-wrap reveal delay-1">
+          <div class="timer-card spotlight-card">
+            <div class="timer-card-head">
+              <span class="mono label-tag">TRY IT · LIVE FOCUS ORB</span>
+              <div class="timer-head-actions">
+                <button
+                  type="button"
+                  class="sound-toggle-btn"
+                  id="demoSoundToggle"
+                  aria-label="Mute or unmute timer sounds"
+                  aria-pressed="true"
+                  title="Timer sounds on after first tap"
+                >
+                  <svg class="icon-sound-on" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                  </svg>
+                  <svg class="icon-sound-off" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <line x1="23" y1="9" x2="17" y2="15"/>
+                    <line x1="17" y1="9" x2="23" y2="15"/>
+                  </svg>
+                </button>
+                <span class="demo-phase-badge" id="demoStatusBadge">Ready</span>
+              </div>
+            </div>
+
+            <div class="orb-stage">
+              <div class="orb-halo" id="orbHalo" aria-hidden="true"></div>
+              <svg class="orb-svg" viewBox="0 0 240 240" aria-hidden="true">
+                <circle class="orb-track" cx="120" cy="120" r="102" />
+                <circle class="orb-progress" id="orbProgress" cx="120" cy="120" r="102" />
+              </svg>
+              <div class="orb-center">
+                <div class="orb-time mono" id="demoTimeDisplay">15:00</div>
+                <div class="orb-caption" id="demoCaption">Deep Study · Calm Breath</div>
+              </div>
+            </div>
+
+            <div class="preset-row" role="group" aria-label="Timer duration presets">
+              <button type="button" class="chip" data-minutes="5">5m Starter</button>
+              <button type="button" class="chip active" data-minutes="15">15m Focus</button>
+              <button type="button" class="chip" data-minutes="25">25m Classic</button>
+            </div>
+
+            <div class="demo-controls">
+              <button type="button" class="btn btn-primary demo-main-btn" id="demoStartBtn">Start focus</button>
+              <button type="button" class="btn btn-subtle" id="demoResetBtn" aria-label="Reset timer">Reset</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ambient Scenes Strip -->
+    <section class="scenes-strip container reveal">
+      <div class="scene-tile">
+        <img src="assets/scene-forest.jpg" alt="Misty emerald forest ambient room">
+        <div class="scene-overlay">
+          <span class="mono">SCENE 01</span>
+          <strong>Misty Forest</strong>
+        </div>
+      </div>
+      <div class="scene-tile">
+        <img src="assets/scene-rain.jpg" alt="Rain on window ambient room">
+        <div class="scene-overlay">
+          <span class="mono">SCENE 02</span>
+          <strong>Rain Window</strong>
+        </div>
+      </div>
+      <div class="scene-tile">
+        <img src="assets/scene-lake.jpg" alt="Calm night lake ambient room">
+        <div class="scene-overlay">
+          <span class="mono">SCENE 03</span>
+          <strong>Night Lake</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="section container">
+      <div class="section-head reveal">
+        <span class="mono index-label">BUILT FOR SUSTAINABLE RHYTHM</span>
+        <h2>Everything you need to focus.<br>Nothing designed to hook you.</h2>
+        <p class="section-desc">No streak shaming, no ad trackers, no fake badges for two-minute sessions. Every detail in Cadence respects your attention.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feature-card spotlight-card reveal">
+          <div class="feature-icon emerald" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          </div>
+          <h3>Focus Studio &amp; Audio Mixer</h3>
+          <p>Countdown, Pomodoro, and Stopwatch modes with layered procedural soundscapes, smooth fades, gentle singing-bowl chimes, and tactile haptics.</p>
+        </article>
+
+        <article class="feature-card spotlight-card reveal delay-1">
+          <div class="feature-icon sage" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V12"/><path d="M12 12C12 7 7 4 3 4c0 5 3 8 9 8z"/><path d="M12 12c0-5 5-8 9-8 0 5-3 8-9 8z"/></svg>
+          </div>
+          <h3>Living Botanical Garden</h3>
+          <p>Each week grows a unique specimen shaped by your dominant subject. Only genuine 10+ minute focus sessions earn streaks, XP, and Quiet Milestones.</p>
+        </article>
+
+        <article class="feature-card spotlight-card reveal delay-2">
+          <div class="feature-icon slate" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3z"/><path d="m9 12 2 2 4-4"/></svg>
+          </div>
+          <h3>Calm Shield &amp; Shorts Guard</h3>
+          <p>Optional Accessibility Shield pauses distracting apps and short-form video feeds while reading package names only — never your messages or passwords.</p>
+        </article>
+
+        <article class="feature-card spotlight-card reveal">
+          <div class="feature-icon ochre" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>
+          </div>
+          <h3>Calendar Auto-Shield &amp; Quick Tile</h3>
+          <p>Turn read-only #focus calendar events into timed blocks, and start a session in one tap from Android's Quick Settings shade or app icon shortcuts.</p>
+        </article>
+
+        <article class="feature-card spotlight-card reveal delay-1">
+          <div class="feature-icon emerald" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+          </div>
+          <h3>Weekly Recap &amp; Session Stamps</h3>
+          <p>Honest weekly stories that summarize your deep work, peak days, and earned rhythm archetypes — plus shareable keepsake stamps kept locally on your device.</p>
+        </article>
+
+        <article class="feature-card spotlight-card reveal delay-2">
+          <div class="feature-icon slate" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          </div>
+          <h3>Built-In Trust Center</h3>
+          <p>Live status for every optional permission, plain-English privacy promises, instant JSON data export, photo clearing, and permanent account deletion.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Download, Updates & Install Guide -->
+    <section id="install" class="section container">
+      <div class="download-shell spotlight-card reveal">
+        <div class="download-main">
+          <span class="mono index-label">FREE DIRECT RELEASE</span>
+          <h2>Download Cadence for Android</h2>
+          <p class="section-desc">
+            While Cadence raises the one-time $25 Google Play Console fee, releases ship directly via GitHub Releases with built-in update notifications right inside the app.
+          </p>
+
+          <div class="release-meta-grid">
+            <div class="meta-box">
+              <span class="mono meta-label">VERSION</span>
+              <strong class="mono" id="releaseVersion">v1.0.0</strong>
+            </div>
+            <div class="meta-box">
+              <span class="mono meta-label">PACKAGE</span>
+              <strong class="mono" id="releaseSize">Android APK</strong>
+            </div>
+            <div class="meta-box">
+              <span class="mono meta-label">REQUIRES</span>
+              <strong class="mono">Android 7.0+</strong>
+            </div>
+          </div>
+
+          <div class="download-actions">
+            <a href="#" class="btn btn-primary btn-lg" id="mainApkDownloadBtn" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+              </svg>
+              <span id="mainApkBtnLabel">Download Latest APK</span>
+            </a>
+            <a href="#" class="btn btn-ghost btn-lg" id="releasesPageBtn" rel="noopener noreferrer">
+              View Release Notes
+            </a>
+          </div>
+
+          <div class="release-status-note mono" id="releaseStatusNote">
+            Set <code>githubRepo</code> in <code>app.js</code> after publishing your first GitHub Release.
+          </div>
+
+          <div class="checksum-row" id="checksumRow">
+            <span class="mono meta-label">SHA-256</span>
+            <code class="mono checksum-code" id="releaseSha">Published alongside each GitHub Release</code>
+            <button type="button" class="copy-mini" id="copyShaBtn" aria-label="Copy SHA-256 checksum">Copy</button>
+          </div>
+        </div>
+
+        <aside class="install-steps">
+          <h3>Quick install &amp; auto-updates</h3>
+
+          <ol class="step-list">
+            <li>
+              <span class="step-num mono">01</span>
+              <div>
+                <strong>Install the signed APK</strong>
+                <p>Tap the downloaded file. If prompted, allow your browser to install apps from this source.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num mono">02</span>
+              <div>
+                <strong>Optional: Unlock Shield on Android 13+</strong>
+                <p>If Accessibility Shield shows <em>"Restricted setting"</em>, open <strong>App info → ⋮ menu → Allow restricted settings</strong>, then turn it on.</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num mono">03</span>
+              <div>
+                <strong>Stay updated effortlessly</strong>
+                <p>Cadence checks GitHub Releases quietly once a day and shows a calm prompt whenever a newer version is ready — or paste your repo into <strong>Obtainium</strong> for background updates.</p>
+              </div>
+            </li>
+          </ol>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Trust Center Summary -->
+    <section id="trust" class="section container">
+      <div class="section-head reveal">
+        <span class="mono index-label">PRIVACY BY DEFAULT</span>
+        <h2>Clear promises, zero fine print.</h2>
+      </div>
+
+      <div class="trust-grid reveal">
+        <div class="trust-item">
+          <strong class="mono trust-idx">01</strong>
+          <h3>Local-first media &amp; calendar</h3>
+          <p>Session Stamp photos and read-only calendar scans stay strictly on your phone and are never uploaded automatically.</p>
+        </div>
+        <div class="trust-item">
+          <strong class="mono trust-idx">02</strong>
+          <h3>Only focus progress syncs</h3>
+          <p>Profile, subjects, tasks, focus sessions, and streaks sync to your signed-in account so reinstalling never wipes your work.</p>
+        </div>
+        <div class="trust-item">
+          <strong class="mono trust-idx">03</strong>
+          <h3>Zero ads or data brokers</h3>
+          <p>No ad SDKs, no behavioral profiling, no selling user data. Every Android permission is strictly optional.</p>
+        </div>
+        <div class="trust-item">
+          <strong class="mono trust-idx">04</strong>
+          <h3>No screen text or keystrokes</h3>
+          <p>Accessibility Shield checks foreground package names only — it never reads messages, forms, or passwords.</p>
+        </div>
+      </div>
+
+      <div class="legal-links-row reveal">
+        <button type="button" class="btn btn-subtle" id="openPrivacyBtn">Read Privacy Policy</button>
+        <button type="button" class="btn btn-subtle" id="openTermsBtn">Read Terms of Use</button>
+        <a href="mailto:ayushdev677@gmail.com?subject=Cadence%20Feedback" class="btn btn-subtle">Send Email Feedback</a>
+      </div>
+    </section>
+
+    <!-- Donation Center -->
+    <section id="support" class="section container">
+      <div class="donation-shell spotlight-card reveal">
+        <div class="donation-info">
+          <span class="mono index-label">DONATION CENTER · 100% OPTIONAL</span>
+          <h2>Help bring Cadence to Google Play.</h2>
+          <p class="section-desc">
+            Cadence is built independently with no ads or locked features. If it helps your focus, any voluntary UPI tip goes directly toward the one-time <strong>$25 (≈ ₹2,100)</strong> Google Play Console fee so everyone can get automatic Play Store updates.
+          </p>
+
+          <!-- Goal progress indicator -->
+          <div class="goal-card">
+            <div class="goal-head">
+              <strong>Google Play Console Fund</strong>
+              <span class="mono" id="goalLabel">₹0 / ₹2,100</span>
+            </div>
+            <div class="goal-track" role="progressbar" aria-valuemin="0" aria-valuemax="2100" aria-valuenow="0" id="goalProgressBar">
+              <div class="goal-fill" id="goalFill"></div>
+            </div>
+            <p class="goal-note">Updated manually as tips arrive. Thank you for trying Cadence.</p>
+          </div>
+
+          <!-- Amount chips -->
+          <div class="amount-block">
+            <span class="mono meta-label">CHOOSE AN OPTIONAL AMOUNT (INR)</span>
+            <div class="preset-row" role="group" aria-label="Optional tip amounts">
+              <button type="button" class="chip amount-chip" data-amount="49">₹49</button>
+              <button type="button" class="chip amount-chip active" data-amount="99">₹99</button>
+              <button type="button" class="chip amount-chip" data-amount="199">₹199</button>
+              <button type="button" class="chip amount-chip" data-amount="499">₹499</button>
+              <button type="button" class="chip amount-chip" data-amount="custom">Custom</button>
+            </div>
+
+            <div class="custom-amount-wrap hidden" id="customAmountWrap">
+              <label for="customAmountInput" class="sr-only">Custom amount in INR</label>
+              <input type="number" id="customAmountInput" min="1" max="100000" inputmode="numeric" placeholder="Enter amount in ₹ (e.g. 150)">
+              <span class="input-error hidden" id="customAmountError">Enter a valid amount between ₹1 and ₹1,00,000.</span>
+            </div>
+          </div>
+
+          <div class="donation-actions">
+            <a href="#" class="btn btn-primary btn-lg" id="upiPayBtn">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7M8 7h9v9"/>
+              </svg>
+              <span id="upiPayLabel">Open UPI App · ₹99</span>
+            </a>
+            <button type="button" class="btn btn-ghost btn-lg" id="copyUpiBtnMain">Copy UPI ID</button>
+          </div>
+          <p class="tiny-note">On desktop, scan the QR code with GPay, PhonePe, Paytm, FamPay, or BHIM. Cadence never sees or stores payment details.</p>
+        </div>
+
+        <!-- Cropped UPI QR Card -->
+        <div class="qr-card">
+          <button type="button" class="qr-frame" id="qrZoomTrigger" aria-label="Enlarge UPI QR code for Ayush">
+            <img src="assets/upi-qr.png" alt="UPI QR code to support Ayush via ayush..badmosh@fam" class="qr-img" width="454" height="454">
+            <span class="qr-zoom-hint mono">Tap to enlarge</span>
+          </button>
+
+          <div class="qr-meta">
+            <span class="qr-payee">Ayush</span>
+            <button type="button" class="upi-pill mono" id="upiPillCopy" aria-label="Copy UPI ID ayush..badmosh@fam">
+              <span>ayush..badmosh@fam</span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+            </button>
+            <span class="qr-scan-label">Scan with any UPI app</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/cadence-icon.jpg" alt="" class="brand-icon" width="26" height="26">
+        <div>
+          <strong>Cadence</strong>
+          <p class="mono footer-meta">Independent Android Focus Studio · Built by Ayush</p>
+        </div>
+      </div>
+
+      <div class="footer-links">
+        <button type="button" class="link-btn" id="footerPrivacyBtn">Privacy</button>
+        <button type="button" class="link-btn" id="footerTermsBtn">Terms</button>
+        <a href="mailto:ayushdev677@gmail.com?subject=Cadence%20Feedback">ayushdev677@gmail.com</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Legal Reader Modal -->
+  <div class="modal-backdrop hidden" id="legalModal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="legalModalTitle">Privacy Policy</h3>
+        <button type="button" class="icon-close" id="closeLegalModal" aria-label="Close modal">×</button>
+      </div>
+      <div class="modal-body" id="legalModalBody"></div>
+    </div>
+  </div>
+
+  <!-- QR Zoom Modal -->
+  <div class="modal-backdrop hidden" id="qrModal" role="dialog" aria-modal="true" aria-label="Enlarged UPI QR Code">
+    <div class="modal-sheet modal-qr">
+      <div class="modal-head">
+        <h3>Scan with any UPI app</h3>
+        <button type="button" class="icon-close" id="closeQrModal" aria-label="Close QR preview">×</button>
+      </div>
+      <img src="assets/upi-qr.png" alt="Enlarged UPI QR code for Ayush" class="qr-img-large">
+      <p class="mono qr-modal-id">ayush..badmosh@fam</p>
+    </div>
+  </div>
+
+  <!-- Subtle Toast Notification -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
