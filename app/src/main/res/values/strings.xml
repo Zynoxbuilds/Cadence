@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">Cadence</string>
+    <string name="accessibility_service_description">Detects user-selected distracting apps and optional short-form video feeds (YouTube Shorts, Instagram Reels, Facebook Reels, Snapchat Spotlight) strictly on-device so Cadence can pause them. Never collects, stores, or uploads messages, passwords, or personal data.</string>
+    <string name="widget_focus_label">Cadence Focus</string>
+    <string name="widget_budget_label">Cadence Screen Budget</string>
+    <string name="focus_notification_channel_name">Focus Timer</string>
+    <string name="focus_notification_channel_desc">Shows your live study countdown and quick controls while focusing.</string>
+    <string name="nudge_notification_channel_name">Focus Nudges</string>
+    <string name="nudge_notification_channel_desc">Gentle reminders when you open a distracting app or miss a study block.</string>
+    <string name="willpower_notification_channel_name">Willpower-Dip Nudges</string>
+    <string name="willpower_notification_channel_desc">One quiet daily invitation to start a 5-minute Zero-Risk session during your usual dip window.</string>
+    <string name="calendar_notification_channel_name">Calendar Focus Blocks</string>
+    <string name="calendar_notification_channel_desc">Quiet reminders when a synced calendar Focus Block begins, with a one-tap Shield start.</string>
+    <string name="shield_notification_channel_name">Shield &amp; App Limits</string>
+    <string name="shield_notification_channel_desc">Calm heads-up warnings when nearing or reaching daily app limits and quiet Shield summaries.</string>
+    <string name="qs_tile_focus_label">Cadence Focus</string>
+    <string name="shortcut_focus_short">25m Focus</string>
+    <string name="shortcut_focus_long">Start 25m Focus Session</string>
+    <string name="shortcut_starter_short">5m Starter</string>
+    <string name="shortcut_starter_long">Start 5m Zero-Risk Starter</string>
+    <string name="shortcut_stopwatch_short">Stopwatch</string>
+    <string name="shortcut_stopwatch_long">Open Focus Stopwatch</string>
+    <string name="shortcut_shield_short">App Shield</string>
+    <string name="shortcut_shield_long">Open Distraction Shield</string>
+    <string name="shortcut_disabled_msg">This Cadence shortcut is currently unavailable.</string>
+</resources>

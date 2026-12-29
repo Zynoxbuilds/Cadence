@@ -1,0 +1,6 @@
+{
+  "summary":  "Implementation plan for Shared Duo Streaks & Silent Body-Doubling in Cadence, featuring 6-character invite code pairing, a dual 15-minute daily streak rule, live focus dots with silent wave taps, a calm Home Duo Streak card, a renovated Rooms Hub, and hardened Firestore security rules with emulator tests.",
+  "updatedAt":  "2026-12-24T10:03:20.737982659Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}

@@ -1,0 +1,474 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Student profile, academic preset, themes, timer defaults, goals, privacy flags, XP, level, and streak state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "academicLevel": { "type": "string", "enum": ["SCHOOL", "HIGH_SCHOOL", "UNIVERSITY", "SELF_DIRECTED"] },
+        "dailyGoalMinutes": { "type": "integer" },
+        "dailyScreenTimeGoalMinutes": { "type": "integer" },
+        "schoolStartHour": { "type": "integer" },
+        "schoolEndHour": { "type": "integer" },
+        "preferredStudyWindow": { "type": "string", "enum": ["MORNING", "AFTERNOON", "EVENING", "FLEXIBLE"] },
+        "themeMode": { "type": "string", "enum": ["DARK", "LIGHT"] },
+        "themeId": { "type": "string", "enum": ["NOCTURNAL_MINT", "DAYLIGHT_PAPER", "SLATE_HORIZON", "WARM_TWILIGHT", "FOREST_CANOPY"] },
+        "timerStyle": { "type": "string", "enum": ["ORBITAL", "MINIMAL", "ARC", "DOT_MATRIX"] },
+        "defaultFocusMode": { "type": "string", "enum": ["COUNTDOWN", "STOPWATCH", "POMODORO"] },
+        "pomodoroCycles": { "type": "integer" },
+        "shortBreakMinutes": { "type": "integer" },
+        "longBreakMinutes": { "type": "integer" },
+        "ambientPreset": { "type": "string", "enum": ["SILENT", "RAIN", "BROWN_NOISE", "PINK_NOISE", "WHITE_NOISE", "SOFT_PAD", "CUSTOM"] },
+        "soundEnabled": { "type": "boolean" },
+        "hapticsEnabled": { "type": "boolean" },
+        "defaultDisciplineMode": { "type": "string", "enum": ["MANUAL", "NUDGE", "STRICT"] },
+        "shareScreenTimeTotals": { "type": "boolean" },
+        "socialOptIn": { "type": "boolean" },
+        "focusNotificationsEnabled": { "type": "boolean" },
+        "nudgeNotificationsEnabled": { "type": "boolean" },
+        "xpTotal": { "type": "integer" },
+        "level": { "type": "integer" },
+        "currentStreak": { "type": "integer" },
+        "longestStreak": { "type": "integer" },
+        "streakFreezesAvailable": { "type": "integer" },
+        "lastActiveDate": { "type": "string" },
+        "onboardingComplete": { "type": "boolean" },
+        "companionName": { "type": "string" },
+        "blockedUserIds": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "displayName", "academicLevel", "dailyGoalMinutes",
+        "schoolStartHour", "schoolEndHour", "preferredStudyWindow",
+        "themeMode", "defaultDisciplineMode", "shareScreenTimeTotals",
+        "focusNotificationsEnabled", "nudgeNotificationsEnabled",
+        "xpTotal", "level", "currentStreak", "longestStreak",
+        "streakFreezesAvailable", "onboardingComplete", "createdAt", "updatedAt"
+      ]
+    },
+    "Subject": {
+      "title": "Subject",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "colorKey": { "type": "string", "enum": ["MINT", "PERIWINKLE", "AMBER", "CORAL", "SKY", "ROSE"] },
+        "weeklyTargetMinutes": { "type": "integer" },
+        "examDate": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "colorKey", "weeklyTargetMinutes", "priority", "archived", "createdAt", "updatedAt"]
+    },
+    "StudyTask": {
+      "title": "Study Task",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "taskType": { "type": "string", "enum": ["TASK", "ASSIGNMENT", "EXAM"] },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "difficulty": { "type": "string", "enum": ["EASY", "MEDIUM", "HARD"] },
+        "estimatedMinutes": { "type": "integer" },
+        "dueDate": { "type": "string" },
+        "scheduledDate": { "type": "string" },
+        "scheduledStartMinutes": { "type": "integer" },
+        "scheduledDurationMinutes": { "type": "integer" },
+        "reminderMinutesBefore": { "type": "integer" },
+        "recurrence": { "type": "string", "enum": ["NONE", "DAILY", "WEEKLY"] },
+        "status": { "type": "string", "enum": ["PENDING", "COMPLETED", "MISSED"] },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "title", "taskType", "priority", "difficulty",
+        "estimatedMinutes", "recurrence", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "StudySchedule": {
+      "title": "Recurring Focus or Blocking Schedule",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "scheduleType": { "type": "string", "enum": ["STUDY_ROUTINE", "BLOCK_SCHEDULE"] },
+        "subjectName": { "type": "string" },
+        "linkedBlocklistId": { "type": "string" },
+        "daysOfWeek": { "type": "array", "items": { "type": "integer" } },
+        "startMinutes": { "type": "integer" },
+        "durationMinutes": { "type": "integer" },
+        "disciplineMode": { "type": "string", "enum": ["MANUAL", "NUDGE", "STRICT"] },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "scheduleType", "daysOfWeek", "startMinutes", "durationMinutes", "disciplineMode", "enabled", "createdAt", "updatedAt"]
+    },
+    "FocusSession": {
+      "title": "Focus Session",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "taskId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "plannedMinutes": { "type": "integer" },
+        "actualMinutes": { "type": "integer" },
+        "breakMinutes": { "type": "integer" },
+        "disciplineMode": { "type": "string", "enum": ["MANUAL", "NUDGE", "STRICT"] },
+        "timerMode": { "type": "string", "enum": ["COUNTDOWN", "STOPWATCH", "POMODORO"] },
+        "cycleCount": { "type": "integer" },
+        "ambientPreset": { "type": "string" },
+        "roomId": { "type": "string" },
+        "strictCompleted": { "type": "boolean" },
+        "distractionAttempts": { "type": "integer" },
+        "note": { "type": "string" },
+        "status": { "type": "string", "enum": ["COMPLETED", "CANCELLED"] },
+        "dateKey": { "type": "string" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "endedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "subjectName", "plannedMinutes", "actualMinutes",
+        "breakMinutes", "disciplineMode", "distractionAttempts",
+        "status", "dateKey", "startedAt", "endedAt"
+      ]
+    },
+    "ActiveTimerState": {
+      "title": "Cross-Device Active Timer Sync",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "phase": { "type": "string", "enum": ["IDLE", "FOCUS", "SHORT_BREAK", "LONG_BREAK", "PAUSED"] },
+        "timerMode": { "type": "string", "enum": ["COUNTDOWN", "STOPWATCH", "POMODORO"] },
+        "subjectName": { "type": "string" },
+        "plannedSeconds": { "type": "integer" },
+        "pausedRemainingSeconds": { "type": "integer" },
+        "endsAtEpochMs": { "type": "integer" },
+        "roomId": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "phase", "timerMode", "subjectName", "plannedSeconds", "updatedAt"]
+    },
+    "AppBlocklist": {
+      "title": "App Blocklist Category",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["SOCIAL", "VIDEO", "GAMES", "NEWS", "CUSTOM"] },
+        "packageNames": { "type": "array", "items": { "type": "string" } },
+        "dailyLimitMinutes": { "type": "integer" },
+        "cooldownSeconds": { "type": "integer" },
+        "strictLockEnabled": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "packageNames", "dailyLimitMinutes", "cooldownSeconds", "strictLockEnabled", "active", "createdAt", "updatedAt"]
+    },
+    "BlockingEvent": {
+      "title": "App or Shorts Blocking Audit Event",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "blocklistName": { "type": "string" },
+        "targetLabel": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["BLOCKED", "LIMIT_REACHED", "EXCEPTION_GRANTED", "SHORTS_INTERCEPTED"] },
+        "exceptionMinutes": { "type": "integer" },
+        "dateKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "blocklistName", "targetLabel", "eventType", "dateKey", "createdAt"]
+    },
+    "WebsiteBlocklist": {
+      "title": "Website Domain Blocklist or Allowlist",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "mode": { "type": "string", "enum": ["BLOCKLIST", "ALLOWLIST"] },
+        "category": { "type": "string", "enum": ["SOCIAL", "ENTERTAINMENT", "ADULT", "STUDY", "CUSTOM"] },
+        "domains": { "type": "array", "items": { "type": "string" } },
+        "keywords": { "type": "array", "items": { "type": "string" } },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "mode", "category", "domains", "keywords", "active", "createdAt", "updatedAt"]
+    },
+    "YouTubeAllowlistEntry": {
+      "title": "YouTube Study Mode Allowlist Entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "entryType": { "type": "string", "enum": ["CHANNEL", "VIDEO", "PLAYLIST"] },
+        "externalId": { "type": "string" },
+        "title": { "type": "string" },
+        "channelTitle": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "entryType", "externalId", "title", "enabled", "createdAt", "updatedAt"]
+    },
+    "ScreenTimeDaily": {
+      "title": "Screen Time Daily Summary",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "totalScreenMinutes": { "type": "integer" },
+        "studyAppsMinutes": { "type": "integer" },
+        "distractionMinutes": { "type": "integer" },
+        "topDistractionCategory": { "type": "string" },
+        "distractionAttemptsCount": { "type": "integer" },
+        "goalMet": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "totalScreenMinutes", "studyAppsMinutes", "distractionMinutes", "createdAt", "updatedAt"]
+    },
+    "XpEvent": {
+      "title": "XP Event",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "integer" },
+        "source": { "type": "string", "enum": ["FOCUS", "TASK", "CHALLENGE", "STREAK", "AI_STUDY", "GROUP_GOAL"] },
+        "description": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "source", "description", "dateKey", "createdAt"]
+    },
+    "Achievement": {
+      "title": "Achievement",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "code": { "type": "string" },
+        "title": { "type": "string" },
+        "progressCurrent": { "type": "integer" },
+        "progressTarget": { "type": "integer" },
+        "unlocked": { "type": "boolean" },
+        "unlockedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "code", "title", "progressCurrent", "progressTarget", "unlocked", "createdAt", "updatedAt"]
+    },
+    "InAppNotification": {
+      "title": "In-App Notification",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string", "enum": ["REMINDER", "STREAK", "ROOM_INVITE", "AI_TIP", "WELLBEING"] },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "title", "body", "read", "createdAt"]
+    },
+    "AiConversation": {
+      "title": "AI Conversation",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "mode": { "type": "string", "enum": ["TUTOR", "PLANNER", "NOTES", "COACH"] },
+        "title": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "preview": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mode", "title", "preview", "createdAt", "updatedAt"]
+    },
+    "AiMessage": {
+      "title": "AI Message",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "MODEL"] },
+        "content": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "content", "createdAt"]
+    },
+    "StudyArtifact": {
+      "title": "Study Artifact",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "artifactType": { "type": "string", "enum": ["SUMMARY", "FLASHCARD_DECK", "QUIZ", "PLAN"] },
+        "title": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "payloadText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "artifactType", "title", "payloadText", "createdAt", "updatedAt"]
+    },
+    "FocusRoom": {
+      "title": "Multiplayer Focus Room",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "PRIVATE"] },
+        "inviteCode": { "type": "string" },
+        "examTag": { "type": "string" },
+        "maxMembers": { "type": "integer" },
+        "memberCount": { "type": "integer" },
+        "memberUids": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["LOBBY", "FOCUSING", "BREAK", "ENDED"] },
+        "targetMinutes": { "type": "integer" },
+        "groupGoalMinutes": { "type": "integer" },
+        "totalFocusedMinutes": { "type": "integer" },
+        "sessionEndsAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "hostUid", "hostName", "title", "visibility", "inviteCode",
+        "maxMembers", "memberCount", "memberUids", "status",
+        "targetMinutes", "groupGoalMinutes", "totalFocusedMinutes",
+        "sessionEndsAtEpochMs", "createdAt", "updatedAt"
+      ]
+    },
+    "RoomParticipant": {
+      "title": "Focus Room Participant",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "role": { "type": "string", "enum": ["HOST", "MEMBER"] },
+        "focusStatus": { "type": "string", "enum": ["READY", "FOCUSING", "BREAK", "DONE"] },
+        "minutesThisSession": { "type": "integer" },
+        "memberUids": { "type": "array", "items": { "type": "string" } },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "focusStatus", "minutesThisSession", "joinedAt", "updatedAt"]
+    },
+    "RoomReport": {
+      "title": "Moderation Report",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string" },
+        "reportedUid": { "type": "string" },
+        "reason": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "reportedUid", "reason", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "Leaderboard Entry",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "focusMinutes": { "type": "integer" },
+        "sessionsCompleted": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "examTag": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "focusMinutes", "sessionsCompleted", "streakDays", "updatedAt"]
+    },
+    "DuoPair": {
+      "title": "Shared Duo Streak Pair",
+      "description": "Two-partner accountability pair keyed by a 6-character invite code with mutual 15-minute daily streak tracking, live focus dot state, and silent waves.",
+      "type": "object",
+      "properties": {
+        "inviteCode": { "type": "string" },
+        "status": { "type": "string", "enum": ["WAITING", "ACTIVE"] },
+        "memberUids": { "type": "array", "items": { "type": "string" } },
+        "hostUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "hostPhotoUrl": { "type": "string" },
+        "hostFocusStatus": { "type": "string", "enum": ["READY", "FOCUSING", "BREAK", "DONE"] },
+        "hostFocusEndsAtEpochMs": { "type": "integer" },
+        "hostTodayMinutes": { "type": "integer" },
+        "hostLastDateKey": { "type": "string" },
+        "guestUid": { "type": "string" },
+        "guestName": { "type": "string" },
+        "guestPhotoUrl": { "type": "string" },
+        "guestFocusStatus": { "type": "string", "enum": ["READY", "FOCUSING", "BREAK", "DONE"] },
+        "guestFocusEndsAtEpochMs": { "type": "integer" },
+        "guestTodayMinutes": { "type": "integer" },
+        "guestLastDateKey": { "type": "string" },
+        "dailyGoalMinutes": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "longestStreak": { "type": "integer" },
+        "lastBothMetDate": { "type": "string" },
+        "lastWaveByUid": { "type": "string" },
+        "lastWaveByName": { "type": "string" },
+        "lastWaveAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "inviteCode", "status", "memberUids", "hostUid", "hostName",
+        "hostFocusStatus", "hostFocusEndsAtEpochMs", "hostTodayMinutes",
+        "dailyGoalMinutes", "streakDays", "longestStreak", "createdAt", "updatedAt"
+      ]
+    },
+    "RoomWave": {
+      "title": "Silent Body-Doubling Wave",
+      "description": "Lightweight quiet wave event sent between participants inside a Focus Room.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "fromName": { "type": "string" },
+        "toUid": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "fromName", "toUid", "createdAtEpochMs", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" } },
+    "/users/{userId}/subjects/{subjectId}": { "schema": { "$ref": "#/entities/Subject" } },
+    "/users/{userId}/tasks/{taskId}": { "schema": { "$ref": "#/entities/StudyTask" } },
+    "/users/{userId}/schedules/{scheduleId}": { "schema": { "$ref": "#/entities/StudySchedule" } },
+    "/users/{userId}/focusSessions/{sessionId}": { "schema": { "$ref": "#/entities/FocusSession" } },
+    "/users/{userId}/activeTimer/{docId}": { "schema": { "$ref": "#/entities/ActiveTimerState" } },
+    "/users/{userId}/appBlocklists/{listId}": { "schema": { "$ref": "#/entities/AppBlocklist" } },
+    "/users/{userId}/blockingEvents/{eventId}": { "schema": { "$ref": "#/entities/BlockingEvent" } },
+    "/users/{userId}/websiteBlocklists/{listId}": { "schema": { "$ref": "#/entities/WebsiteBlocklist" } },
+    "/users/{userId}/youtubeAllowlist/{entryId}": { "schema": { "$ref": "#/entities/YouTubeAllowlistEntry" } },
+    "/users/{userId}/screenTimeDaily/{dateKey}": { "schema": { "$ref": "#/entities/ScreenTimeDaily" } },
+    "/users/{userId}/xpEvents/{eventId}": { "schema": { "$ref": "#/entities/XpEvent" } },
+    "/users/{userId}/achievements/{achievementId}": { "schema": { "$ref": "#/entities/Achievement" } },
+    "/users/{userId}/notifications/{notifId}": { "schema": { "$ref": "#/entities/InAppNotification" } },
+    "/users/{userId}/aiConversations/{convId}": { "schema": { "$ref": "#/entities/AiConversation" } },
+    "/users/{userId}/aiConversations/{convId}/messages/{messageId}": { "schema": { "$ref": "#/entities/AiMessage" } },
+    "/users/{userId}/studyArtifacts/{artifactId}": { "schema": { "$ref": "#/entities/StudyArtifact" } },
+    "/focusRooms/{roomId}": { "schema": { "$ref": "#/entities/FocusRoom" } },
+    "/focusRooms/{roomId}/participants/{uid}": { "schema": { "$ref": "#/entities/RoomParticipant" } },
+    "/focusRooms/{roomId}/reports/{reportId}": { "schema": { "$ref": "#/entities/RoomReport" } },
+    "/focusRooms/{roomId}/waves/{waveId}": { "schema": { "$ref": "#/entities/RoomWave" } },
+    "/duoPairs/{inviteCode}": { "schema": { "$ref": "#/entities/DuoPair" } },
+    "/leaderboards/{periodKey}/entries/{uid}": { "schema": { "$ref": "#/entities/LeaderboardEntry" } }
+  }
+}

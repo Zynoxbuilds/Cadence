@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Cadence signature open ring in Emerald Forest (light splash canvas) -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M54,24 A30,30 0 1,1 26.8,66.7"
+        android:strokeWidth="6.2"
+        android:strokeColor="#2D6A52"
+        android:strokeLineCap="round" />
+    <!-- Secondary inner cadence arc echo -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M29.5,58 A25.5,25.5 0 0,1 38,34"
+        android:strokeAlpha="0.42"
+        android:strokeWidth="2.8"
+        android:strokeColor="#2D6A52"
+        android:strokeLineCap="round" />
+    <!-- Subtle halo behind the rhythm beat dot -->
+    <path
+        android:fillAlpha="0.18"
+        android:fillColor="#3D6485"
+        android:pathData="M75,33 m-7.5,0 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0" />
+    <!-- Rhythm beat dot -->
+    <path
+        android:fillColor="#3D6485"
+        android:pathData="M75,33 m-4.4,0 a4.4,4.4 0 1,0 8.8,0 a4.4,4.4 0 1,0 -8.8,0" />
+</vector>
