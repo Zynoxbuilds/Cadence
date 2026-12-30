@@ -14,14 +14,6 @@
       },
       "oauth_client": [
         {
-          "client_id": "372487065387-oaosbm30p2vm1d3c2ajvv940mplu9eht.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.aistudio.cadence.kqvzmr",
-            "certificate_hash": "1ba827748d63ca317687fd74924211cb4b0129ac"
-          }
-        },
-        {
           "client_id": "372487065387-t7dn1iatfddr26ceeavdagnjnvn6bpc0.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
@@ -52,20 +44,12 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:372487065387:android:340ced5b8edbca04e27f6e",
+        "mobilesdk_app_id": "1:372487065387:android:162ab1df5d3d6058e27f6e",
         "android_client_info": {
-          "package_name": "com.aistudio.nexus.pwaqtr"
+          "package_name": "com.zynoxbuilds.cadence"
         }
       },
       "oauth_client": [
-        {
-          "client_id": "372487065387-gtjtc6j3sj9rhps8e234id98mruh5rs3.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.aistudio.nexus.pwaqtr",
-            "certificate_hash": "2b6a9a907d979d9ae62c224a6b0d4456e653627b"
-          }
-        },
         {
           "client_id": "372487065387-bgil5q07jk1crcc67t83lkaa1msn5v14.apps.googleusercontent.com",
           "client_type": 3
