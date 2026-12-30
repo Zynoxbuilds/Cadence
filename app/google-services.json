@@ -7,49 +7,20 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:372487065387:android:de16e280e36ff585e27f6e",
-        "android_client_info": {
-          "package_name": "com.aistudio.cadence.kqvzmr"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "372487065387-t7dn1iatfddr26ceeavdagnjnvn6bpc0.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.aistudio.cadence.kqvzmr",
-            "certificate_hash": "7cc7c176594b7a2a35a3c8f81889d03ed225d039"
-          }
-        },
-        {
-          "client_id": "372487065387-bgil5q07jk1crcc67t83lkaa1msn5v14.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyAoAq7dq0nLbwLp7B4UFjWSypyWuW7hE6Q"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "372487065387-bgil5q07jk1crcc67t83lkaa1msn5v14.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
         "mobilesdk_app_id": "1:372487065387:android:162ab1df5d3d6058e27f6e",
         "android_client_info": {
           "package_name": "com.zynoxbuilds.cadence"
         }
       },
       "oauth_client": [
+        {
+          "client_id": "372487065387-mt2t27inpogonht1621h9jk1jf8uia7o.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.zynoxbuilds.cadence",
+            "certificate_hash": "03012d4987a013ab515215046f3797258bfeddc3"
+          }
+        },
         {
           "client_id": "372487065387-bgil5q07jk1crcc67t83lkaa1msn5v14.apps.googleusercontent.com",
           "client_type": 3
