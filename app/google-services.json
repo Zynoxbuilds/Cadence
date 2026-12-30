@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "372487065387-t7dn1iatfddr26ceeavdagnjnvn6bpc0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.cadence.kqvzmr",
+            "certificate_hash": "7cc7c176594b7a2a35a3c8f81889d03ed225d039"
+          }
+        },
+        {
           "client_id": "372487065387-bgil5q07jk1crcc67t83lkaa1msn5v14.apps.googleusercontent.com",
           "client_type": 3
         }
