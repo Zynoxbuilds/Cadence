@@ -4,7 +4,7 @@
  */
 const CADENCE_CONFIG = {
   githubRepo: "Zynoxbuilds/Cadence", // Example: "ayushdev677/cadence"
-  fallbackVersion: "1.0.0",
+  fallbackVersion: "1.0.1",
   fallbackApkSize: "Android APK",
   fallbackSha256: "Published alongside each GitHub Release",
   upiId: "ayush..badmosh@fam",

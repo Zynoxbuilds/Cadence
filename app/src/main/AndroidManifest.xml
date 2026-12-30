@@ -60,19 +60,11 @@
                 android:value="Active user-initiated study focus countdown timer with live notification controls" />
         </service>
 
-        <!-- Opt-in Strict App Blocking AccessibilityService (package names only, no window content) -->
-        <service
-            android:name=".system.DisciplineAccessibilityService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
-        </service>
+        <!--
+          DisciplineAccessibilityService (BIND_ACCESSIBILITY_SERVICE) is intentionally omitted from
+          the website/direct-APK manifest so Google Play Protect Enhanced Fraud Protection does not
+          block browser-sideloaded installs. Re-enable this service declaration for Google Play builds.
+        -->
 
         <!-- Zero-Friction Quick Settings Tile (launches app in foreground; no background FGS start) -->
         <service
